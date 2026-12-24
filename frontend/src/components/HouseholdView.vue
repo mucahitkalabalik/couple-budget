@@ -22,6 +22,7 @@ const profileForm = ref({
 const copied = ref(false);
 const savingProfile = ref(false);
 const resetting = ref(false);
+const addingCat = ref(false);
 const newCat = ref({ name: '', type: 2, color: '#f97316' });
 
 async function handleResetData() {
@@ -56,9 +57,15 @@ async function saveProfile() {
 }
 
 async function addCategory() {
-  await api.createCategory(newCat.value);
-  newCat.value.name = '';
-  emit('refresh');
+  if (addingCat.value) return;
+  addingCat.value = true;
+  try {
+    await api.createCategory(newCat.value);
+    newCat.value.name = '';
+    emit('refresh');
+  } finally {
+    addingCat.value = false;
+  }
 }
 
 async function saveCategoryLimit(cat, val) {
@@ -168,8 +175,8 @@ async function removeCategory(id) {
           <option :value="4">Birikim</option>
         </select>
         <input v-model="newCat.color" type="color" class="w-10 h-9 p-1 rounded-xl border border-slate-200" />
-        <button type="submit" class="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold cursor-pointer">
-          <Plus class="w-4 h-4" /> Ekle
+        <button :disabled="addingCat" type="submit" class="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold disabled:opacity-60 cursor-pointer">
+          <Plus class="w-4 h-4" /> {{ addingCat ? 'Ekleniyor...' : 'Ekle' }}
         </button>
       </form>
 

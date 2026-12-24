@@ -13,6 +13,8 @@ const props = defineProps({
 const emit = defineEmits(['refresh']);
 
 const showNew = ref(false);
+const creatingItem = ref(false);
+const purchasingBusy = ref(false);
 const expenseCategories = computed(() => props.categories.filter((c) => c.typeId === 2 || c.typeId === 3));
 
 const newItem = ref({
@@ -38,17 +40,23 @@ const priorityBadge = {
 };
 
 async function createItem() {
-  const catId = newItem.value.categoryId || expenseCategories.value[0]?.id;
-  await api.createShopping({
-    title: newItem.value.title,
-    categoryId: catId,
-    estimatedAmount: Number(newItem.value.estimatedAmount),
-    priority: newItem.value.priority,
-    notes: newItem.value.notes || null
-  });
-  newItem.value = { title: '', categoryId: null, estimatedAmount: '', priority: 'Orta', notes: '' };
-  showNew.value = false;
-  emit('refresh');
+  if (creatingItem.value) return;
+  creatingItem.value = true;
+  try {
+    const catId = newItem.value.categoryId || expenseCategories.value[0]?.id;
+    await api.createShopping({
+      title: newItem.value.title,
+      categoryId: catId,
+      estimatedAmount: Number(newItem.value.estimatedAmount),
+      priority: newItem.value.priority,
+      notes: newItem.value.notes || null
+    });
+    newItem.value = { title: '', categoryId: null, estimatedAmount: '', priority: 'Orta', notes: '' };
+    showNew.value = false;
+    emit('refresh');
+  } finally {
+    creatingItem.value = false;
+  }
 }
 
 function startPurchase(item) {
@@ -58,12 +66,18 @@ function startPurchase(item) {
 }
 
 async function confirmPurchase(item) {
-  await api.purchaseShopping(item.id, {
-    actualAmount: Number(actualAmountInput.value || item.estimatedAmount),
-    paymentMethod: paymentMethodInput.value
-  });
-  purchasingId.value = null;
-  emit('refresh');
+  if (purchasingBusy.value) return;
+  purchasingBusy.value = true;
+  try {
+    await api.purchaseShopping(item.id, {
+      actualAmount: Number(actualAmountInput.value || item.estimatedAmount),
+      paymentMethod: paymentMethodInput.value
+    });
+    purchasingId.value = null;
+    emit('refresh');
+  } finally {
+    purchasingBusy.value = false;
+  }
 }
 
 async function removeItem(id) {
@@ -118,8 +132,8 @@ async function removeItem(id) {
           <option value="Düşük">Düşük</option>
         </select>
       </div>
-      <button type="submit" class="py-2 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold cursor-pointer">
-        Listeye Ekle
+      <button :disabled="creatingItem" type="submit" class="py-2 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold disabled:opacity-60 cursor-pointer">
+        {{ creatingItem ? 'Ekleniyor...' : 'Listeye Ekle' }}
       </button>
     </form>
 
@@ -161,12 +175,12 @@ async function removeItem(id) {
               </select>
             </div>
             <div class="flex gap-2">
-              <button @click="confirmPurchase(item)"
-                class="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
-                Onayla & Harcamaya İşle
+              <button :disabled="purchasingBusy" @click="confirmPurchase(item)"
+                class="flex-1 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer">
+                {{ purchasingBusy ? 'İşleniyor...' : 'Onayla & Harcamaya İşle' }}
               </button>
-              <button @click="purchasingId = null"
-                class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium cursor-pointer">
+              <button :disabled="purchasingBusy" @click="purchasingId = null"
+                class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium disabled:opacity-60 cursor-pointer">
                 İptal
               </button>
             </div>

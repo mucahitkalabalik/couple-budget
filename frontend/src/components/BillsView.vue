@@ -13,25 +13,39 @@ const props = defineProps({
 const emit = defineEmits(['refresh']);
 
 const showNew = ref(false);
+const creatingBill = ref(false);
+const payingId = ref(null);
 const fixedCategories = computed(() => props.categories.filter((c) => c.typeId === 3));
 const newBill = ref({ title: '', categoryId: null, expectedAmount: '', dueDayOfMonth: 15 });
 
 async function createBill() {
-  const catId = newBill.value.categoryId || fixedCategories.value[0]?.id;
-  await api.createBill({
-    title: newBill.value.title,
-    categoryId: catId,
-    expectedAmount: Number(newBill.value.expectedAmount),
-    dueDayOfMonth: Number(newBill.value.dueDayOfMonth)
-  });
-  newBill.value = { title: '', categoryId: null, expectedAmount: '', dueDayOfMonth: 15 };
-  showNew.value = false;
-  emit('refresh');
+  if (creatingBill.value) return;
+  creatingBill.value = true;
+  try {
+    const catId = newBill.value.categoryId || fixedCategories.value[0]?.id;
+    await api.createBill({
+      title: newBill.value.title,
+      categoryId: catId,
+      expectedAmount: Number(newBill.value.expectedAmount),
+      dueDayOfMonth: Number(newBill.value.dueDayOfMonth)
+    });
+    newBill.value = { title: '', categoryId: null, expectedAmount: '', dueDayOfMonth: 15 };
+    showNew.value = false;
+    emit('refresh');
+  } finally {
+    creatingBill.value = false;
+  }
 }
 
 async function markPaid(bill) {
-  await api.payBill(bill.id, { actualAmount: bill.expectedAmount, paymentMethod: 'Otomatik Ödeme' });
-  emit('refresh');
+  if (payingId.value) return;
+  payingId.value = bill.id;
+  try {
+    await api.payBill(bill.id, { actualAmount: bill.expectedAmount, paymentMethod: 'Otomatik Ödeme' });
+    emit('refresh');
+  } finally {
+    payingId.value = null;
+  }
 }
 
 async function removeBill(id) {
@@ -76,8 +90,8 @@ async function removeBill(id) {
         <input v-model="newBill.dueDayOfMonth" type="number" min="1" max="31" required
           class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
       </div>
-      <button type="submit" class="py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">
-        Kaydet
+      <button :disabled="creatingBill" type="submit" class="py-2 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-60 cursor-pointer">
+        {{ creatingBill ? 'Kaydediliyor...' : 'Kaydet' }}
       </button>
     </form>
 
@@ -100,9 +114,9 @@ async function removeBill(id) {
             class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold">
             <CheckCircle2 class="w-4 h-4" /> Bu Ay Ödendi
           </span>
-          <button v-else @click="markPaid(bill)"
-            class="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
-            <Clock class="w-3.5 h-3.5" /> Ödendi İşaretle
+          <button v-else :disabled="payingId === bill.id" @click="markPaid(bill)"
+            class="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer">
+            <Clock class="w-3.5 h-3.5" /> {{ payingId === bill.id ? 'İşleniyor...' : 'Ödendi İşaretle' }}
           </button>
           <button @click="removeBill(bill.id)" class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer">
             <Trash2 class="w-4 h-4" />

@@ -14,6 +14,10 @@ const emit = defineEmits(['refresh', 'refreshRates']);
 
 const showNew = ref(false);
 const refreshing = ref(false);
+const creatingGoal = ref(false);
+const contributing = ref(false);
+const savingEdit = ref(false);
+const busyTxId = ref(null);
 
 const newGoal = ref({
   title: '',
@@ -117,26 +121,38 @@ function recalcEditTry() {
 }
 
 async function saveEditContribution(txId) {
+  if (savingEdit.value) return;
   const isTL = editForm.value.assetType === 'TL';
   const qty = Number(editForm.value.quantity || 0);
   const amt = isTL ? qty : Number(editForm.value.amount || 0);
   if (amt <= 0 || qty <= 0) return;
 
-  await api.updateSavingsContribution(txId, {
-    amount: amt,
-    assetType: editForm.value.assetType,
-    quantity: qty,
-    note: editForm.value.note,
-    date: editForm.value.date || null
-  });
-  editingTxId.value = null;
-  emit('refresh');
+  savingEdit.value = true;
+  try {
+    await api.updateSavingsContribution(txId, {
+      amount: amt,
+      assetType: editForm.value.assetType,
+      quantity: qty,
+      note: editForm.value.note,
+      date: editForm.value.date || null
+    });
+    editingTxId.value = null;
+    emit('refresh');
+  } finally {
+    savingEdit.value = false;
+  }
 }
 
 async function removeContribution(txId) {
+  if (busyTxId.value) return;
   if (!confirm('Bu birikim eklemesini silmek istiyor musunuz?')) return;
-  await api.deleteTransaction(txId);
-  emit('refresh');
+  busyTxId.value = txId;
+  try {
+    await api.deleteTransaction(txId);
+    emit('refresh');
+  } finally {
+    busyTxId.value = null;
+  }
 }
 
 async function handleRefreshRates() {
@@ -149,17 +165,23 @@ async function handleRefreshRates() {
 }
 
 async function createGoal() {
-  await api.createSavings({
-    title: newGoal.value.title,
-    targetAmount: Number(newGoal.value.targetAmount),
-    currentAmount: Number(newGoal.value.currentAmount || 0),
-    assetType: 'TL',
-    color: '#10b981',
-    targetDate: newGoal.value.targetDate || null
-  });
-  newGoal.value = { title: '', targetAmount: '', currentAmount: 0, targetDate: '' };
-  showNew.value = false;
-  emit('refresh');
+  if (creatingGoal.value) return;
+  creatingGoal.value = true;
+  try {
+    await api.createSavings({
+      title: newGoal.value.title,
+      targetAmount: Number(newGoal.value.targetAmount),
+      currentAmount: Number(newGoal.value.currentAmount || 0),
+      assetType: 'TL',
+      color: '#10b981',
+      targetDate: newGoal.value.targetDate || null
+    });
+    newGoal.value = { title: '', targetAmount: '', currentAmount: 0, targetDate: '' };
+    showNew.value = false;
+    emit('refresh');
+  } finally {
+    creatingGoal.value = false;
+  }
 }
 
 function openContribute(goal) {
@@ -181,26 +203,32 @@ function recalculateTry() {
 }
 
 async function submitContribute(goal) {
+  if (contributing.value) return;
   const isTL = contributeAssetType.value === 'TL';
   const qty = Number(contributeQty.value || 0);
   const amountTry = isTL ? qty : Number(contributeTry.value || 0);
   if (amountTry <= 0 || qty <= 0) return;
 
-  const autoNote = !isTL
-    ? `${formatAssetQty(qty, contributeAssetType.value)}${contributeNote.value ? ' · ' + contributeNote.value : ''}`
-    : contributeNote.value;
+  contributing.value = true;
+  try {
+    const autoNote = !isTL
+      ? `${formatAssetQty(qty, contributeAssetType.value)}${contributeNote.value ? ' · ' + contributeNote.value : ''}`
+      : contributeNote.value;
 
-  await api.contributeSavings(goal.id, {
-    amount: amountTry,
-    assetType: contributeAssetType.value,
-    quantity: qty,
-    note: autoNote
-  });
-  activeContributeId.value = null;
-  contributeQty.value = '';
-  contributeTry.value = '';
-  contributeNote.value = '';
-  emit('refresh');
+    await api.contributeSavings(goal.id, {
+      amount: amountTry,
+      assetType: contributeAssetType.value,
+      quantity: qty,
+      note: autoNote
+    });
+    activeContributeId.value = null;
+    contributeQty.value = '';
+    contributeTry.value = '';
+    contributeNote.value = '';
+    emit('refresh');
+  } finally {
+    contributing.value = false;
+  }
 }
 
 async function removeGoal(id) {
@@ -288,8 +316,8 @@ async function removeGoal(id) {
         <label class="block text-xs font-medium text-slate-600 mb-1">Hedef Tarihi</label>
         <input v-model="newGoal.targetDate" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
       </div>
-      <button type="submit" class="py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer">
-        Oluştur
+      <button :disabled="creatingGoal" type="submit" class="py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-60 cursor-pointer">
+        {{ creatingGoal ? 'Oluşturuluyor...' : 'Oluştur' }}
       </button>
     </form>
 
@@ -358,10 +386,10 @@ async function removeGoal(id) {
           <input v-model="contributeNote" type="text" placeholder="Not (opsiyonel)"
             class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm" />
           <div class="flex gap-2">
-            <button @click="submitContribute(g)" class="flex-1 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-semibold cursor-pointer">
-              Ekle
+            <button :disabled="contributing" @click="submitContribute(g)" class="flex-1 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer">
+              {{ contributing ? 'Ekleniyor...' : 'Ekle' }}
             </button>
-            <button @click="activeContributeId = null" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium cursor-pointer">
+            <button :disabled="contributing" @click="activeContributeId = null" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium disabled:opacity-60 cursor-pointer">
               İptal
             </button>
           </div>
@@ -416,10 +444,10 @@ async function removeGoal(id) {
               <input v-model="editForm.date" type="date" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs" />
             </div>
             <div class="flex gap-1.5">
-              <button @click="saveEditContribution(c.id)" class="flex-1 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer">
-                <Check class="w-3.5 h-3.5" /> Kaydet
+              <button :disabled="savingEdit" @click="saveEditContribution(c.id)" class="flex-1 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1 disabled:opacity-60 cursor-pointer">
+                <Check class="w-3.5 h-3.5" /> {{ savingEdit ? 'Kaydediliyor...' : 'Kaydet' }}
               </button>
-              <button @click="editingTxId = null" class="p-1.5 rounded-lg bg-slate-100 text-slate-600 cursor-pointer">
+              <button :disabled="savingEdit" @click="editingTxId = null" class="p-1.5 rounded-lg bg-slate-100 text-slate-600 disabled:opacity-60 cursor-pointer">
                 <X class="w-3.5 h-3.5" />
               </button>
             </div>
@@ -443,7 +471,7 @@ async function removeGoal(id) {
               <button @click="startEditContribution(c)" title="Düzenle" class="p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50 cursor-pointer">
                 <Pencil class="w-4 h-4" />
               </button>
-              <button @click="removeContribution(c.id)" title="Sil" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer">
+              <button :disabled="busyTxId === c.id" @click="removeContribution(c.id)" title="Sil" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-50 cursor-pointer">
                 <Trash2 class="w-4 h-4" />
               </button>
             </div>
