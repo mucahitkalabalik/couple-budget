@@ -1,0 +1,9 @@
+node_modules/
+dist/
+bin/
+obj/
+publish/
+.vs/
+*.user
+**/appsettings.Production.json
+app_offline.htm
