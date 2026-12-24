@@ -20,7 +20,8 @@ import {
   Lightbulb,
   Calendar,
   SlidersHorizontal,
-  BellRing
+  BellRing,
+  Bot
 } from 'lucide-vue-next';
 import { api } from './utils/api';
 import { MONTH_NAMES_TR } from './utils/format';
@@ -35,6 +36,7 @@ import ShoppingView from './components/ShoppingView.vue';
 import InsightsView from './components/InsightsView.vue';
 import CalendarView from './components/CalendarView.vue';
 import SimulatorView from './components/SimulatorView.vue';
+import AssistantView from './components/AssistantView.vue';
 import TransactionModal from './components/TransactionModal.vue';
 
 const authLoading = ref(true);
@@ -167,6 +169,7 @@ const tabs = [
   { id: 'calendar', label: 'Takvim', icon: Calendar },
   { id: 'shopping', label: 'Alınacaklar', icon: ShoppingBag },
   { id: 'insights', label: 'Öneriler', icon: Lightbulb },
+  { id: 'assistant', label: 'Asistan', icon: Bot },
   { id: 'simulator', label: 'Simülatör', icon: SlidersHorizontal },
   { id: 'annual', label: 'Yıllık Özet', icon: TrendingUp },
   { id: 'household', label: 'Hane & Ayarlar', icon: Settings }
@@ -376,6 +379,11 @@ const tabs = [
       />
       <InsightsView
         v-else-if="activeTab === 'insights'"
+      />
+      <AssistantView
+        v-else-if="activeTab === 'assistant'"
+        :year="selectedYear"
+        :month="selectedMonth"
       />
       <SimulatorView
         v-else-if="activeTab === 'simulator'"

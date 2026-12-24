@@ -65,6 +65,8 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<EvButcesi.Api.Services.MarketRatesService>();
+builder.Services.AddHttpClient<EvButcesi.Api.Services.GeminiService>();
+builder.Services.AddScoped<EvButcesi.Api.Services.FinanceContextBuilder>();
 builder.Services.AddControllers();
 
 var app = builder.Build();

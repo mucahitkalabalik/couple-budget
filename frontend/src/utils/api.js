@@ -83,5 +83,21 @@ export const api = {
   getQuickTemplates: () => request('/api/quicktemplates'),
   createQuickTemplate: (payload) => request('/api/quicktemplates', { method: 'POST', body: JSON.stringify(payload) }),
   useQuickTemplate: (id) => request(`/api/quicktemplates/${id}/use`, { method: 'POST' }),
-  deleteQuickTemplate: (id) => request(`/api/quicktemplates/${id}`, { method: 'DELETE' })
+  deleteQuickTemplate: (id) => request(`/api/quicktemplates/${id}`, { method: 'DELETE' }),
+
+  getAssistantStatus: () => request('/api/assistant/status'),
+  assistantChat: (payload) => request('/api/assistant/chat', { method: 'POST', body: JSON.stringify(payload) }),
+  assistantMonthlyReview: (year, month) => request(`/api/assistant/monthly-review?year=${year}&month=${month}`),
+  parseReceiptGemini: async (file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch('/api/assistant/parse-receipt', { method: 'POST', body: fd, credentials: 'include' });
+    const data = await res.json();
+    if (!res.ok) {
+      const err = new Error(data?.message || 'Fiş okunamadı');
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
 };

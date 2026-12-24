@@ -32,6 +32,24 @@ async function onReceiptSelected(e) {
   ocrProgress.value = 0;
   error.value = '';
   try {
+    // Önce sunucu üzerinden Gemini Vision ile dene; yapılandırılmamışsa Tesseract.js'e düş
+    try {
+      const gem = await api.parseReceiptGemini(file);
+      form.value.type = 2;
+      if (gem.amount > 0) form.value.amount = gem.amount;
+      if (gem.title) form.value.title = gem.title.slice(0, 80);
+      if (gem.categoryId) form.value.categoryId = gem.categoryId;
+      if (gem.transactionDate && /^\d{4}-\d{2}-\d{2}$/.test(gem.transactionDate)) {
+        form.value.transactionDate = gem.transactionDate;
+      }
+      voiceTranscript.value = `Gemini Fiş Okuma: ${gem.title || 'Mağaza'} · ${gem.amount ? gem.amount + ' ₺' : ''}`;
+      return;
+    } catch (gemErr) {
+      if (gemErr.status && gemErr.status !== 503) {
+        // 503 dışı hata olsa bile Tesseract ile şansımızı deneyelim
+      }
+    }
+
     const { data } = await Tesseract.recognize(file, 'tur+eng', {
       logger: (m) => {
         if (m.status === 'recognizing text' && typeof m.progress === 'number') {

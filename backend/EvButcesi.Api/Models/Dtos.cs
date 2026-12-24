@@ -113,3 +113,12 @@ public record CreateRateAlertRequest(
     [Required, MaxLength(10)] string Condition,
     [Range(0.01, 10000000)] decimal TargetPrice
 );
+
+public record AssistantChatTurnDto(string Role, string Text);
+
+public record AssistantChatRequest(
+    [Required] string Message,
+    int? Year,
+    int? Month,
+    List<AssistantChatTurnDto>? History
+);
