@@ -74,3 +74,16 @@ public record PayRecurringBillRequest(
     DateTime? PaidDate,
     [MaxLength(40)] string PaymentMethod = "Otomatik Ödeme"
 );
+
+public record CreateShoppingItemRequest(
+    [Required, MaxLength(160)] string Title,
+    [Required] int CategoryId,
+    [Range(0.01, 100000000)] decimal EstimatedAmount,
+    [MaxLength(20)] string Priority = "Orta",
+    [MaxLength(300)] string? Notes = null
+);
+
+public record PurchaseShoppingItemRequest(
+    decimal? ActualAmount,
+    [MaxLength(40)] string PaymentMethod = "Kart"
+);

@@ -168,3 +168,37 @@ public class RecurringBill
     public int? LastPaidYear { get; set; }
     public int? LastPaidMonth { get; set; }
 }
+
+public class ShoppingItem
+{
+    public int Id { get; set; }
+
+    public int HouseholdId { get; set; }
+    public Household? Household { get; set; }
+
+    [Required]
+    public string CreatedByUserId { get; set; } = string.Empty;
+    public ApplicationUser? CreatedByUser { get; set; }
+
+    public int CategoryId { get; set; }
+    public Category? Category { get; set; }
+
+    [Required, MaxLength(160)]
+    public string Title { get; set; } = string.Empty;
+
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal EstimatedAmount { get; set; }
+
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? ActualAmount { get; set; }
+
+    [MaxLength(20)]
+    public string Priority { get; set; } = "Orta"; // Düşük, Orta, Yüksek
+
+    [MaxLength(300)]
+    public string? Notes { get; set; }
+
+    public bool IsPurchased { get; set; }
+    public DateTime? PurchasedAtUtc { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+}

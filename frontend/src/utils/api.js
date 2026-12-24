@@ -67,5 +67,10 @@ export const api = {
   payBill: (id, payload) => request(`/api/bills/${id}/pay`, { method: 'POST', body: JSON.stringify(payload) }),
   deleteBill: (id) => request(`/api/bills/${id}`, { method: 'DELETE' }),
 
-  getRates: (refresh = false) => request(`/api/rates?refresh=${refresh}`)
+  getRates: (refresh = false) => request(`/api/rates?refresh=${refresh}`),
+
+  getShopping: () => request('/api/shopping'),
+  createShopping: (payload) => request('/api/shopping', { method: 'POST', body: JSON.stringify(payload) }),
+  purchaseShopping: (id, payload) => request(`/api/shopping/${id}/purchase`, { method: 'POST', body: JSON.stringify(payload) }),
+  deleteShopping: (id) => request(`/api/shopping/${id}`, { method: 'DELETE' })
 };

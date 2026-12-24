@@ -15,6 +15,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<FinancialTransaction> Transactions => Set<FinancialTransaction>();
     public DbSet<SavingsGoal> SavingsGoals => Set<SavingsGoal>();
     public DbSet<RecurringBill> RecurringBills => Set<RecurringBill>();
+    public DbSet<ShoppingItem> ShoppingItems => Set<ShoppingItem>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -84,6 +85,24 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             entity.HasOne(b => b.Category)
                   .WithMany()
                   .HasForeignKey(b => b.CategoryId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<ShoppingItem>(entity =>
+        {
+            entity.HasOne(s => s.Household)
+                  .WithMany()
+                  .HasForeignKey(s => s.HouseholdId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(s => s.CreatedByUser)
+                  .WithMany()
+                  .HasForeignKey(s => s.CreatedByUserId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(s => s.Category)
+                  .WithMany()
+                  .HasForeignKey(s => s.CategoryId)
                   .OnDelete(DeleteBehavior.Restrict);
         });
     }

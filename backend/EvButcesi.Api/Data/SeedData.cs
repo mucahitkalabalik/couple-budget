@@ -22,6 +22,24 @@ public static class SeedData
                 ALTER TABLE Transactions ADD InstallmentIndex int NOT NULL DEFAULT 1;
             IF COL_LENGTH('Transactions', 'InstallmentTotal') IS NULL
                 ALTER TABLE Transactions ADD InstallmentTotal int NOT NULL DEFAULT 1;
+            IF OBJECT_ID('ShoppingItems', 'U') IS NULL
+            CREATE TABLE ShoppingItems (
+                Id int IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                HouseholdId int NOT NULL,
+                CreatedByUserId nvarchar(450) NOT NULL,
+                CategoryId int NOT NULL,
+                Title nvarchar(160) NOT NULL,
+                EstimatedAmount decimal(18,2) NOT NULL,
+                ActualAmount decimal(18,2) NULL,
+                Priority nvarchar(20) NOT NULL DEFAULT 'Orta',
+                Notes nvarchar(300) NULL,
+                IsPurchased bit NOT NULL DEFAULT 0,
+                PurchasedAtUtc datetime2 NULL,
+                CreatedAtUtc datetime2 NOT NULL DEFAULT GETUTCDATE(),
+                CONSTRAINT FK_ShoppingItems_Households FOREIGN KEY (HouseholdId) REFERENCES Households(Id) ON DELETE CASCADE,
+                CONSTRAINT FK_ShoppingItems_Users FOREIGN KEY (CreatedByUserId) REFERENCES AspNetUsers(Id),
+                CONSTRAINT FK_ShoppingItems_Categories FOREIGN KEY (CategoryId) REFERENCES Categories(Id)
+            );
         ");
 
         if (await context.Households.AnyAsync())

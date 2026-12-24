@@ -13,7 +13,8 @@ import {
   ChevronRight,
   Moon,
   Sun,
-  TrendingUp
+  TrendingUp,
+  ShoppingBag
 } from 'lucide-vue-next';
 import { api } from './utils/api';
 import { MONTH_NAMES_TR } from './utils/format';
@@ -24,6 +25,7 @@ import SavingsView from './components/SavingsView.vue';
 import BillsView from './components/BillsView.vue';
 import HouseholdView from './components/HouseholdView.vue';
 import AnnualView from './components/AnnualView.vue';
+import ShoppingView from './components/ShoppingView.vue';
 import TransactionModal from './components/TransactionModal.vue';
 
 const authLoading = ref(true);
@@ -55,16 +57,18 @@ const transactions = ref([]);
 const categories = ref([]);
 const savingsGoals = ref([]);
 const bills = ref([]);
+const shoppingItems = ref([]);
 const marketRates = ref(null);
 
 async function loadAll() {
   if (!session.value) return;
-  const [dash, txList, catList, goalList, billList, rates] = await Promise.all([
+  const [dash, txList, catList, goalList, billList, shopList, rates] = await Promise.all([
     api.getDashboard({ year: selectedYear.value, month: selectedMonth.value, scope: scopeFilter.value }),
     api.getTransactions({ year: selectedYear.value, month: selectedMonth.value }),
     api.getCategories(),
     api.getSavings(),
     api.getBills(),
+    api.getShopping(),
     api.getRates().catch(() => null)
   ]);
   dashboardData.value = dash;
@@ -72,6 +76,7 @@ async function loadAll() {
   categories.value = catList;
   savingsGoals.value = goalList;
   bills.value = billList;
+  shoppingItems.value = shopList;
   if (rates) marketRates.value = rates;
 }
 
@@ -128,6 +133,7 @@ const tabs = [
   { id: 'transactions', label: 'İşlemler', icon: ListOrdered },
   { id: 'savings', label: 'Birikimler', icon: PiggyBank },
   { id: 'bills', label: 'Sabit Masraflar', icon: Receipt },
+  { id: 'shopping', label: 'Alınacaklar', icon: ShoppingBag },
   { id: 'annual', label: 'Yıllık Özet', icon: TrendingUp },
   { id: 'household', label: 'Hane & Ayarlar', icon: Settings }
 ];
@@ -239,6 +245,12 @@ const tabs = [
       <BillsView
         v-else-if="activeTab === 'bills'"
         :bills="bills"
+        :categories="categories"
+        @refresh="loadAll"
+      />
+      <ShoppingView
+        v-else-if="activeTab === 'shopping'"
+        :items="shoppingItems"
         :categories="categories"
         @refresh="loadAll"
       />
