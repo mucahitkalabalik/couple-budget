@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import {
   Wallet,
   LayoutDashboard,
@@ -19,7 +19,8 @@ import {
   X,
   Lightbulb,
   Calendar,
-  SlidersHorizontal
+  SlidersHorizontal,
+  BellRing
 } from 'lucide-vue-next';
 import { api } from './utils/api';
 import { MONTH_NAMES_TR } from './utils/format';
@@ -82,10 +83,13 @@ const bills = ref([]);
 const shoppingItems = ref([]);
 const quickTemplates = ref([]);
 const marketRates = ref(null);
+const rateAlerts = ref([]);
+
+const triggeredAlerts = computed(() => rateAlerts.value.filter((a) => a.triggered));
 
 async function loadAll() {
   if (!session.value) return;
-  const [dash, txList, catList, goalList, billList, shopList, tplList, rates] = await Promise.all([
+  const [dash, txList, catList, goalList, billList, shopList, tplList, rates, alerts] = await Promise.all([
     api.getDashboard({ year: selectedYear.value, month: selectedMonth.value, scope: scopeFilter.value }),
     api.getTransactions({ year: selectedYear.value, month: selectedMonth.value }),
     api.getCategories(),
@@ -93,7 +97,8 @@ async function loadAll() {
     api.getBills(),
     api.getShopping(),
     api.getQuickTemplates(),
-    api.getRates().catch(() => null)
+    api.getRates().catch(() => null),
+    api.getRateAlerts().catch(() => [])
   ]);
   dashboardData.value = dash;
   transactions.value = txList;
@@ -103,6 +108,7 @@ async function loadAll() {
   shoppingItems.value = shopList;
   quickTemplates.value = tplList;
   if (rates) marketRates.value = rates;
+  rateAlerts.value = alerts || [];
 }
 
 async function refreshRates() {
@@ -307,6 +313,18 @@ const tabs = [
     </Transition>
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 relative z-10">
+      <div v-if="triggeredAlerts.length > 0"
+        @click="selectTab('savings')"
+        class="mb-4 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-500/30 flex flex-wrap items-center justify-between gap-2 cursor-pointer">
+        <div class="flex items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
+          <BellRing class="w-4 h-4 text-amber-600 animate-bounce shrink-0" />
+          <span>
+            Kur Alarmı Tetiklendi:
+            {{ triggeredAlerts.map(a => `${a.assetName} (${Number(a.currentPrice).toLocaleString('tr-TR')} ₺)`).join(' · ') }}
+          </span>
+        </div>
+        <span class="text-[11px] font-bold text-amber-700 dark:text-amber-300">Birikimlere Git →</span>
+      </div>
       <DashboardView
         v-if="activeTab === 'dashboard' && dashboardData"
         :data="dashboardData"
@@ -331,6 +349,7 @@ const tabs = [
         v-else-if="activeTab === 'savings'"
         :goals="savingsGoals"
         :marketRates="marketRates"
+        :rateAlerts="rateAlerts"
         @refresh="loadAll"
         @refreshRates="refreshRates"
       />

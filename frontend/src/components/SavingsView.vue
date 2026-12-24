@@ -1,16 +1,43 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { PiggyBank, Plus, Trash2, Sparkles, RefreshCw, Coins, Pencil, Check, X } from 'lucide-vue-next';
+import { PiggyBank, Plus, Trash2, Sparkles, RefreshCw, Coins, Pencil, Check, X, BellRing } from 'lucide-vue-next';
 import { api } from '../utils/api';
 import { formatTRY, formatDateTR } from '../utils/format';
 import CurrencyInput from './CurrencyInput.vue';
 
 const props = defineProps({
   goals: { type: Array, default: () => [] },
-  marketRates: { type: Object, default: null }
+  marketRates: { type: Object, default: null },
+  rateAlerts: { type: Array, default: () => [] }
 });
 
 const emit = defineEmits(['refresh', 'refreshRates']);
+
+const showNewAlert = ref(false);
+const creatingAlert = ref(false);
+const newAlert = ref({ assetCode: 'GRAM', condition: 'below', targetPrice: '' });
+
+async function createAlert() {
+  if (creatingAlert.value || !newAlert.value.targetPrice) return;
+  creatingAlert.value = true;
+  try {
+    await api.createRateAlert({
+      assetCode: newAlert.value.assetCode,
+      condition: newAlert.value.condition,
+      targetPrice: Number(newAlert.value.targetPrice)
+    });
+    newAlert.value.targetPrice = '';
+    showNewAlert.value = false;
+    emit('refresh');
+  } finally {
+    creatingAlert.value = false;
+  }
+}
+
+async function deleteAlert(id) {
+  await api.deleteRateAlert(id);
+  emit('refresh');
+}
 
 const showNew = ref(false);
 const refreshing = ref(false);
@@ -260,6 +287,50 @@ async function removeGoal(id) {
           </div>
           <p class="text-sm font-bold text-slate-900">{{ formatTRY(r.sell) }}</p>
           <p class="text-[10px] text-slate-400">Alış: {{ formatTRY(r.buy) }}</p>
+        </div>
+      </div>
+
+      <!-- Kur & Altın Alarmları -->
+      <div class="mt-4 pt-3 border-t border-slate-100 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+            <BellRing class="w-3.5 h-3.5 text-amber-500" /> Kur & Altın Fiyat Alarmlarım
+          </span>
+          <button @click="showNewAlert = !showNewAlert" class="text-xs font-semibold text-amber-600 hover:text-amber-700 cursor-pointer">
+            {{ showNewAlert ? 'Kapat' : '+ Alarm Kur' }}
+          </button>
+        </div>
+
+        <form v-if="showNewAlert" @submit.prevent="createAlert" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <select v-model="newAlert.assetCode" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white">
+            <option value="GRAM">Gram Altın</option>
+            <option value="CEYREK">Çeyrek Altın</option>
+            <option value="YARIM">Yarım Altın</option>
+            <option value="USD">Dolar (USD)</option>
+            <option value="EUR">Euro (EUR)</option>
+          </select>
+          <select v-model="newAlert.condition" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white">
+            <option value="below">Altına Düşerse (≤)</option>
+            <option value="above">Üstüne Çıkarsa (≥)</option>
+          </select>
+          <CurrencyInput v-model="newAlert.targetPrice" required placeholder="Hedef Fiyat (₺)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs" />
+          <button :disabled="creatingAlert" type="submit" class="py-1.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer">
+            {{ creatingAlert ? 'Kuruluyor...' : 'Alarmı Kaydet' }}
+          </button>
+        </form>
+
+        <div v-if="rateAlerts.length > 0" class="flex flex-wrap gap-2">
+          <div v-for="al in rateAlerts" :key="al.id"
+            :class="al.triggered ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700'"
+            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs">
+            <span v-if="al.triggered" class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
+            <span class="font-semibold">{{ al.assetName }}</span>
+            <span>{{ al.condition === 'below' ? '≤' : '≥' }} {{ formatTRY(al.targetPrice) }}</span>
+            <span v-if="al.triggered" class="text-[10px] font-bold text-amber-700">(Şu an: {{ formatTRY(al.currentPrice) }})</span>
+            <button @click="deleteAlert(al.id)" class="text-slate-400 hover:text-rose-600 cursor-pointer">
+              <X class="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

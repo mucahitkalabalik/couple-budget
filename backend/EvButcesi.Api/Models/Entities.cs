@@ -236,3 +236,23 @@ public class QuickTemplate
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
+
+public class RateAlert
+{
+    public int Id { get; set; }
+
+    public int HouseholdId { get; set; }
+    public Household? Household { get; set; }
+
+    [Required, MaxLength(20)]
+    public string AssetCode { get; set; } = "GRAM"; // USD, EUR, GRAM, CEYREK, YARIM
+
+    [Required, MaxLength(10)]
+    public string Condition { get; set; } = "below"; // below | above
+
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal TargetPrice { get; set; }
+
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+}

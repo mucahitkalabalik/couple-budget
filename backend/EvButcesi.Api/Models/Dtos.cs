@@ -107,3 +107,9 @@ public record CreateQuickTemplateRequest(
     TransactionScope Scope = TransactionScope.Shared,
     [MaxLength(40)] string PaymentMethod = "Kart"
 );
+
+public record CreateRateAlertRequest(
+    [Required, MaxLength(20)] string AssetCode,
+    [Required, MaxLength(10)] string Condition,
+    [Range(0.01, 10000000)] decimal TargetPrice
+);

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { X, Mic, MicOff } from 'lucide-vue-next';
+import { X, Mic, MicOff, Camera } from 'lucide-vue-next';
+import Tesseract from 'tesseract.js';
 import { api } from '../utils/api';
 import { parseTurkishVoiceCommand } from '../utils/voiceParser';
 import CurrencyInput from './CurrencyInput.vue';
@@ -19,7 +20,67 @@ const saving = ref(false);
 const error = ref('');
 const listening = ref(false);
 const voiceTranscript = ref('');
+const scanningReceipt = ref(false);
+const ocrProgress = ref(0);
+const receiptInput = ref(null);
 const speechSupported = typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+
+async function onReceiptSelected(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  scanningReceipt.value = true;
+  ocrProgress.value = 0;
+  error.value = '';
+  try {
+    const { data } = await Tesseract.recognize(file, 'tur+eng', {
+      logger: (m) => {
+        if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+          ocrProgress.value = Math.round(m.progress * 100);
+        }
+      }
+    });
+    const text = data?.text || '';
+    const lines = text.split('\n').map((l) => l.trim()).filter((l) => l.length > 2);
+
+    // 1. Toplam tutarı bul (TOPLAM satırı öncelikli, yoksa en büyük ondalıklı tutar)
+    let detectedAmount = 0;
+    const totalLine = lines.find((l) => /(toplam|total|ödenecek|genel)/i.test(l) && /\d+[.,]\d{2}/.test(l));
+    const extractNum = (str) => {
+      const m = str.match(/(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})/g);
+      if (!m) return 0;
+      const last = m[m.length - 1];
+      // Son ayırıcıyı ondalık kabul et
+      const norm = last.replace(/[.,](?=\d{3}[.,])/g, '').replace(',', '.');
+      const val = Number(norm);
+      return Number.isNaN(val) ? 0 : val;
+    };
+
+    if (totalLine) {
+      detectedAmount = extractNum(totalLine);
+    }
+    if (!detectedAmount) {
+      for (const l of lines) {
+        const val = extractNum(l);
+        if (val > detectedAmount && val < 1000000) detectedAmount = val;
+      }
+    }
+
+    // 2. Mağaza adını ilk anlamlı satırlardan yakala
+    const merchantLine = lines.slice(0, 4).find((l) => /[a-zA-ZçğıöşüÇĞİÖŞÜ]{3,}/.test(l) && !/^(fiş|tarih|saat|vergi|vkn)/i.test(l));
+    const parsed = parseTurkishVoiceCommand(`${merchantLine || 'Fiş Harcaması'} ${detectedAmount || ''}`, props.categories);
+
+    form.value.type = 2;
+    if (detectedAmount > 0) form.value.amount = detectedAmount;
+    if (merchantLine) form.value.title = merchantLine.slice(0, 60);
+    if (parsed.categoryId) form.value.categoryId = parsed.categoryId;
+    voiceTranscript.value = `Fişten okundu: ${merchantLine || 'Mağaza'} · ${detectedAmount ? detectedAmount + ' ₺' : 'Tutar bulunamadı'}`;
+  } catch {
+    error.value = 'Fiş okunamadı, lütfen daha net bir fotoğraf deneyin.';
+  } finally {
+    scanningReceipt.value = false;
+    if (receiptInput.value) receiptInput.value.value = '';
+  }
+}
 
 function startVoiceInput() {
   if (!speechSupported) {
@@ -137,6 +198,16 @@ async function submit() {
       <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
         <h3 class="text-base font-bold text-slate-900">Yeni İşlem Ekle</h3>
         <div class="flex items-center gap-2">
+          <input ref="receiptInput" type="file" accept="image/*" capture="environment" class="hidden" @change="onReceiptSelected" />
+          <button
+            type="button"
+            :disabled="scanningReceipt"
+            @click="receiptInput?.click()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 text-xs font-semibold disabled:opacity-60 transition cursor-pointer"
+          >
+            <Camera class="w-3.5 h-3.5" />
+            {{ scanningReceipt ? `Okunuyor %${ocrProgress}` : 'Fiş Tara' }}
+          </button>
           <button
             v-if="speechSupported"
             type="button"

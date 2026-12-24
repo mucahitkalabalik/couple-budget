@@ -60,6 +60,17 @@ public static class SeedData
                 CONSTRAINT FK_QuickTemplates_Households FOREIGN KEY (HouseholdId) REFERENCES Households(Id) ON DELETE CASCADE,
                 CONSTRAINT FK_QuickTemplates_Categories FOREIGN KEY (CategoryId) REFERENCES Categories(Id)
             );
+            IF OBJECT_ID('RateAlerts', 'U') IS NULL
+            CREATE TABLE RateAlerts (
+                Id int IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                HouseholdId int NOT NULL,
+                AssetCode nvarchar(20) NOT NULL,
+                Condition nvarchar(10) NOT NULL,
+                TargetPrice decimal(18,2) NOT NULL,
+                IsActive bit NOT NULL DEFAULT 1,
+                CreatedAtUtc datetime2 NOT NULL DEFAULT GETUTCDATE(),
+                CONSTRAINT FK_RateAlerts_Households FOREIGN KEY (HouseholdId) REFERENCES Households(Id) ON DELETE CASCADE
+            );
         ");
 
         if (await context.Households.AnyAsync())
