@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue';
 import { X } from 'lucide-vue-next';
 import { api } from '../utils/api';
+import CurrencyInput from './CurrencyInput.vue';
 
 const props = defineProps({
   open: Boolean,
@@ -109,7 +110,7 @@ async function submit() {
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Tutar (₺)</label>
-            <input v-model="form.amount" type="number" step="0.01" min="0.01" required placeholder="0"
+            <CurrencyInput v-model="form.amount" required placeholder="0"
               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30" />
           </div>
         </div>

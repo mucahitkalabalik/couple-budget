@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { Copy, Check, Plus, Trash2, Users, RotateCcw } from 'lucide-vue-next';
 import { api } from '../utils/api';
+import CurrencyInput from './CurrencyInput.vue';
 
 const props = defineProps({
   user: { type: Object, required: true },
@@ -129,7 +130,7 @@ async function removeCategory(id) {
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Aylık Harcama Limiti (₺)</label>
-            <input v-model="profileForm.monthlySpendingLimit" type="number" min="100" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            <CurrencyInput v-model="profileForm.monthlySpendingLimit" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
           </div>
         </div>
         <button :disabled="savingProfile" type="submit"

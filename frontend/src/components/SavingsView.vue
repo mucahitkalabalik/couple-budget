@@ -3,6 +3,7 @@ import { ref, computed } from 'vue';
 import { PiggyBank, Plus, Trash2, Sparkles, RefreshCw, Coins, Pencil, Check, X } from 'lucide-vue-next';
 import { api } from '../utils/api';
 import { formatTRY, formatDateTR } from '../utils/format';
+import CurrencyInput from './CurrencyInput.vue';
 
 const props = defineProps({
   goals: { type: Array, default: () => [] },
@@ -275,12 +276,12 @@ async function removeGoal(id) {
       </div>
       <div>
         <label class="block text-xs font-medium text-slate-600 mb-1">Hedef Tutar (₺)</label>
-        <input v-model="newGoal.targetAmount" type="number" min="1" required placeholder="300000"
+        <CurrencyInput v-model="newGoal.targetAmount" required placeholder="300.000"
           class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
       </div>
       <div>
         <label class="block text-xs font-medium text-slate-600 mb-1">Başlangıç (₺)</label>
-        <input v-model="newGoal.currentAmount" type="number" min="0" placeholder="0"
+        <CurrencyInput v-model="newGoal.currentAmount" placeholder="0"
           class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
       </div>
       <div>
@@ -338,7 +339,7 @@ async function removeGoal(id) {
           </div>
 
           <div v-if="contributeAssetType === 'TL'">
-            <input v-model="contributeQty" @input="recalculateTry" type="number" min="1" step="0.01" placeholder="Tutar (₺)"
+            <CurrencyInput v-model="contributeQty" @input="recalculateTry" placeholder="Tutar (₺)"
               class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm" />
           </div>
           <div v-else class="grid grid-cols-2 gap-2">
@@ -349,7 +350,7 @@ async function removeGoal(id) {
             </div>
             <div>
               <label class="block text-[10px] text-slate-500 mb-0.5">TL Karşılığı (₺)</label>
-              <input v-model="contributeTry" type="number" min="1" step="0.01" placeholder="Otomatik"
+              <CurrencyInput v-model="contributeTry" placeholder="Otomatik"
                 class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm" />
             </div>
           </div>
@@ -404,7 +405,7 @@ async function removeGoal(id) {
             </div>
             <div v-if="editForm.assetType !== 'TL'">
               <label class="block text-[10px] text-slate-500 mb-0.5">TL Karşılığı (₺)</label>
-              <input v-model="editForm.amount" type="number" min="1" step="0.01" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs" />
+              <CurrencyInput v-model="editForm.amount" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs" />
             </div>
             <div>
               <label class="block text-[10px] text-slate-500 mb-0.5">Açıklama</label>

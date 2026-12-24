@@ -3,6 +3,7 @@ import { ref, computed } from 'vue';
 import { CheckCircle2, Clock, Plus, Trash2 } from 'lucide-vue-next';
 import { api } from '../utils/api';
 import { formatTRY } from '../utils/format';
+import CurrencyInput from './CurrencyInput.vue';
 
 const props = defineProps({
   bills: { type: Array, default: () => [] },
@@ -67,7 +68,7 @@ async function removeBill(id) {
       </div>
       <div>
         <label class="block text-xs font-medium text-slate-600 mb-1">Beklenen Tutar (₺)</label>
-        <input v-model="newBill.expectedAmount" type="number" min="1" required placeholder="500"
+        <CurrencyInput v-model="newBill.expectedAmount" required placeholder="1.500"
           class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
       </div>
       <div>
