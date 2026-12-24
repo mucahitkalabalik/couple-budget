@@ -25,7 +25,11 @@ onMounted(async () => {
   }
 });
 
-const loginForm = ref({ email: '', password: '' });
+const loginForm = ref({
+  email: localStorage.getItem('evbutcesi_remembered_email') || '',
+  password: '',
+  rememberMe: true
+});
 const regForm = ref({
   displayName: '',
   email: '',
@@ -39,7 +43,12 @@ async function handleLogin() {
   error.value = '';
   loading.value = true;
   try {
-    const data = await api.login({ ...loginForm.value, rememberMe: true });
+    if (loginForm.value.rememberMe) {
+      localStorage.setItem('evbutcesi_remembered_email', loginForm.value.email);
+    } else {
+      localStorage.removeItem('evbutcesi_remembered_email');
+    }
+    const data = await api.login(loginForm.value);
     emit('authenticated', data);
   } catch (err) {
     error.value = err.message;
@@ -113,6 +122,11 @@ async function handleRegister() {
           <input v-model="loginForm.password" type="password" required placeholder="••••••"
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
         </div>
+        <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+          <input v-model="loginForm.rememberMe" type="checkbox"
+            class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+          <span>Beni Hatırla (30 gün oturum açık kalsın)</span>
+        </label>
         <button :disabled="loading" type="submit"
           class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm transition disabled:opacity-60 cursor-pointer">
           {{ loading ? 'Giriş yapılıyor...' : 'Giriş Yap' }}

@@ -1,5 +1,6 @@
 using EvButcesi.Api.Data;
 using EvButcesi.Api.Models;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,6 +25,11 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 })
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
+
+var keysDir = new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "dpkeys"));
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(keysDir)
+    .SetApplicationName("EvButcesi");
 
 builder.Services.ConfigureApplicationCookie(options =>
 {

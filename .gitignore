@@ -7,3 +7,4 @@ publish/
 *.user
 **/appsettings.Production.json
 app_offline.htm
+dpkeys/
