@@ -66,13 +66,6 @@ Kişisel ve eşinizle birlikte ortak kullanabileceğiniz; gelir, harcama, sabit 
 - Microsoft SQL Server / `(localdb)\MSSQLLocalDB`
 
 ### 2. Backend (ASP.NET Core + MSSQL)
-İsteğe bağlı olarak Gemini özelliklerini aktif etmek için `backend/EvButcesi.Api/appsettings.json` dosyasına API anahtarınızı ekleyebilirsiniz:
-```json
-  "Gemini": {
-    "ApiKey": "AIzaSy..."
-  }
-```
-Ardından projeyi başlatın:
 ```powershell
 dotnet run --project backend/EvButcesi.Api/EvButcesi.Api.csproj --launch-profile http
 ```
