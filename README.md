@@ -2,8 +2,6 @@
 
 Kişisel ve eşinizle birlikte ortak kullanabileceğiniz; gelir, harcama, sabit masraf, kredi kartı taksiti, birikim, canlı döviz/altın kurları ve yapay zekâ destekli finans asistanını tek çatı altında toplayan tam yığın (full-stack) bütçe yönetim uygulaması.
 
-> 🌐 **Canlı Yayın:** https://evim.doasp.net
-
 ---
 
 ## Teknolojiler
@@ -100,7 +98,7 @@ Geliştirme arayüzü `http://localhost:5174` adresinde açılır ve `/api` iste
 - `MONSTERASP_FTP_PASSWORD`
 
 ### Sunucu Yapılandırması
-Güvenlik nedeniyle `appsettings.Production.json` dosyası repoya dahil edilmez. Sunucudaki `/wwwroot/appsettings.Production.json` dosyasında veritabanı bağlantı cümleniz (`ConnectionStrings:DefaultConnection`) ve isteğe bağlı `Gemini:ApiKey` bilginiz bulunmalıdır; CI/CD işlemi bu dosyayı sunucuda korur.
+Güvenlik nedeniyle `appsettings.Production.json` dosyası repoya dahil edilmez. Sunucudaki `appsettings.Production.json` dosyasında kendi veritabanı bağlantı cümleniz (`ConnectionStrings:DefaultConnection`) ve isteğe bağlı `Gemini:ApiKey` bilginiz bulunmalıdır; CI/CD işlemi bu dosyayı sunucuda korur.
 
 ---
 
