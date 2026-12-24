@@ -76,27 +76,23 @@ function getGoalLiveTryValue(goal) {
   return Number(goal.currentAmount || 0);
 }
 
-// Varlık türüne göre ayrı ayrı adet özetleri (birbirine çevirme yok!)
+// Sadece kullanıcının eklediği varlık adetleri (karşılık çevirisi olmadan)
 const assetHoldings = computed(() => {
   const grouped = {};
   for (const g of props.goals) {
     const key = g.assetType || 'TL';
+    const qty = Number(g.quantity || 0);
+    if (qty <= 0) continue;
     if (!grouped[key]) {
-      grouped[key] = { assetType: key, quantity: 0, tryValue: 0 };
+      grouped[key] = { assetType: key, quantity: 0 };
     }
-    if (isUnitAsset(key)) {
-      grouped[key].quantity += Number(g.quantity || 0);
-      grouped[key].tryValue += getGoalLiveTryValue(g);
-    } else {
-      grouped[key].quantity += Number(g.currentAmount || 0);
-      grouped[key].tryValue += Number(g.currentAmount || 0);
-    }
+    grouped[key].quantity += qty;
   }
-  return Object.values(grouped).filter((x) => x.quantity > 0 || x.tryValue > 0);
+  return Object.values(grouped);
 });
 
-const totalLiveTry = computed(() => props.goals.reduce((sum, g) => sum + getGoalLiveTryValue(g), 0));
-const totalTarget = computed(() => props.goals.reduce((sum, g) => sum + Number(g.targetAmount), 0));
+const totalSaved = computed(() => props.goals.reduce((sum, g) => sum + Number(g.currentAmount || 0), 0));
+const totalTarget = computed(() => props.goals.reduce((sum, g) => sum + Number(g.targetAmount || 0), 0));
 
 async function handleRefreshRates() {
   refreshing.value = true;
@@ -216,26 +212,25 @@ async function removeGoal(id) {
             <PiggyBank class="w-8 h-8" />
           </div>
           <div>
-            <p class="text-xs text-sky-100 font-medium">Toplam Birikim Değeri (Güncel Kurla)</p>
-            <p class="text-2xl font-bold">{{ formatTRY(totalLiveTry) }}</p>
+            <p class="text-xs text-sky-100 font-medium">Toplam Birikim Portföyü</p>
+            <p class="text-2xl font-bold">{{ formatTRY(totalSaved) }}</p>
             <p class="text-xs text-sky-100">Hedef Toplam: {{ formatTRY(totalTarget) }}</p>
           </div>
         </div>
 
         <button @click="showNew = !showNew"
           class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-semibold hover:bg-sky-50 transition cursor-pointer">
-          <Plus class="w-4 h-4" /> Yeni Varlık / Hedef Ekle
+          <Plus class="w-4 h-4" /> Yeni Birikim Hedefi
         </button>
       </div>
 
-      <!-- Ayrı Ayrı Aldığım Adetler -->
+      <!-- Sadece Eklediğim Adetler -->
       <div v-if="assetHoldings.length > 0" class="pt-3 border-t border-white/20">
-        <p class="text-[11px] text-sky-100 font-medium mb-2">Elimdeki Varlıklar (Ayrı Ayrı):</p>
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
-          <div v-for="h in assetHoldings" :key="h.assetType" class="bg-white/15 rounded-xl px-3 py-2">
+        <p class="text-[11px] text-sky-100 font-medium mb-2">Eklediğim Birikim Adetleri:</p>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <div v-for="h in assetHoldings" :key="h.assetType" class="bg-white/15 rounded-xl px-3.5 py-2">
             <span class="text-sky-100 block text-[10px]">{{ h.assetType }}</span>
-            <strong class="text-sm block">{{ formatAssetQty(h.quantity, h.assetType) }}</strong>
-            <span v-if="isUnitAsset(h.assetType)" class="text-[10px] text-sky-100">≈ {{ formatTRY(h.tryValue) }}</span>
+            <strong class="text-sm">{{ formatAssetQty(h.quantity, h.assetType) }}</strong>
           </div>
         </div>
       </div>
@@ -299,22 +294,19 @@ async function removeGoal(id) {
             </button>
           </div>
 
-          <div v-if="isUnitAsset(g.assetType)" class="mb-2">
-            <p class="text-xl font-bold text-slate-900">
-              {{ formatAssetQty(g.quantity, g.assetType) }}
-            </p>
-            <p class="text-xs text-slate-500">
-              Güncel Değer: <strong>{{ formatTRY(getGoalLiveTryValue(g)) }}</strong> / {{ formatTRY(g.targetAmount) }}
-            </p>
-          </div>
-          <div v-else class="flex items-baseline justify-between text-sm mb-2">
-            <span class="font-bold text-slate-900">{{ formatTRY(g.currentAmount) }}</span>
+          <div class="flex items-baseline justify-between text-sm mb-2">
+            <span class="font-bold text-slate-900">
+              {{ formatTRY(g.currentAmount) }}
+              <span v-if="isUnitAsset(g.assetType) && Number(g.quantity) > 0" class="text-xs font-semibold text-sky-600 ml-1">
+                ({{ formatAssetQty(g.quantity, g.assetType) }})
+              </span>
+            </span>
             <span class="text-xs text-slate-500">/ {{ formatTRY(g.targetAmount) }} (%{{ g.percentage }})</span>
           </div>
 
           <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
             <div class="h-full rounded-full transition-all duration-500"
-              :style="{ width: `${Math.min(100, g.targetAmount > 0 ? (getGoalLiveTryValue(g) / g.targetAmount * 100) : 0)}%`, backgroundColor: g.color }"></div>
+              :style="{ width: `${Math.min(100, g.percentage)}%`, backgroundColor: g.color }"></div>
           </div>
         </div>
 
