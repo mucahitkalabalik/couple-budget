@@ -98,3 +98,12 @@ public record PurchaseShoppingItemRequest(
     decimal? ActualAmount,
     [MaxLength(40)] string PaymentMethod = "Kart"
 );
+
+public record CreateQuickTemplateRequest(
+    [Required, MaxLength(120)] string Title,
+    [Required] int CategoryId,
+    [Range(0.01, 100000000)] decimal Amount,
+    TransactionType Type = TransactionType.Expense,
+    TransactionScope Scope = TransactionScope.Shared,
+    [MaxLength(40)] string PaymentMethod = "Kart"
+);

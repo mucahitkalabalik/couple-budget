@@ -211,3 +211,28 @@ public class ShoppingItem
     public DateTime? PurchasedAtUtc { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
+
+public class QuickTemplate
+{
+    public int Id { get; set; }
+
+    public int HouseholdId { get; set; }
+    public Household? Household { get; set; }
+
+    public int CategoryId { get; set; }
+    public Category? Category { get; set; }
+
+    [Required, MaxLength(120)]
+    public string Title { get; set; } = string.Empty;
+
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal Amount { get; set; }
+
+    public TransactionType Type { get; set; } = TransactionType.Expense;
+    public TransactionScope Scope { get; set; } = TransactionScope.Shared;
+
+    [MaxLength(40)]
+    public string PaymentMethod { get; set; } = "Kart";
+
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+}

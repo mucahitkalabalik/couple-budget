@@ -75,5 +75,10 @@ export const api = {
   getShopping: () => request('/api/shopping'),
   createShopping: (payload) => request('/api/shopping', { method: 'POST', body: JSON.stringify(payload) }),
   purchaseShopping: (id, payload) => request(`/api/shopping/${id}/purchase`, { method: 'POST', body: JSON.stringify(payload) }),
-  deleteShopping: (id) => request(`/api/shopping/${id}`, { method: 'DELETE' })
+  deleteShopping: (id) => request(`/api/shopping/${id}`, { method: 'DELETE' }),
+
+  getQuickTemplates: () => request('/api/quicktemplates'),
+  createQuickTemplate: (payload) => request('/api/quicktemplates', { method: 'POST', body: JSON.stringify(payload) }),
+  useQuickTemplate: (id) => request(`/api/quicktemplates/${id}/use`, { method: 'POST' }),
+  deleteQuickTemplate: (id) => request(`/api/quicktemplates/${id}`, { method: 'DELETE' })
 };

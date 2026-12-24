@@ -46,6 +46,20 @@ public static class SeedData
                 CONSTRAINT FK_ShoppingItems_Users FOREIGN KEY (CreatedByUserId) REFERENCES AspNetUsers(Id),
                 CONSTRAINT FK_ShoppingItems_Categories FOREIGN KEY (CategoryId) REFERENCES Categories(Id)
             );
+            IF OBJECT_ID('QuickTemplates', 'U') IS NULL
+            CREATE TABLE QuickTemplates (
+                Id int IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                HouseholdId int NOT NULL,
+                CategoryId int NOT NULL,
+                Title nvarchar(120) NOT NULL,
+                Amount decimal(18,2) NOT NULL,
+                Type int NOT NULL DEFAULT 2,
+                Scope int NOT NULL DEFAULT 1,
+                PaymentMethod nvarchar(40) NOT NULL DEFAULT 'Kart',
+                CreatedAtUtc datetime2 NOT NULL DEFAULT GETUTCDATE(),
+                CONSTRAINT FK_QuickTemplates_Households FOREIGN KEY (HouseholdId) REFERENCES Households(Id) ON DELETE CASCADE,
+                CONSTRAINT FK_QuickTemplates_Categories FOREIGN KEY (CategoryId) REFERENCES Categories(Id)
+            );
         ");
 
         if (await context.Households.AnyAsync())

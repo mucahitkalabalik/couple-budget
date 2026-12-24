@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { ref, computed } from 'vue';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -17,18 +17,64 @@ import {
   PiggyBank,
   Wallet,
   Plus,
-  BellRing
+  BellRing,
+  Zap,
+  X
 } from 'lucide-vue-next';
+import { api } from '../utils/api';
 import { formatTRY, formatDateTR, TYPE_META } from '../utils/format';
+import CurrencyInput from './CurrencyInput.vue';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Tooltip, Legend);
 
 const props = defineProps({
   data: { type: Object, required: true },
-  marketRates: { type: Object, default: null }
+  marketRates: { type: Object, default: null },
+  quickTemplates: { type: Array, default: () => [] },
+  categories: { type: Array, default: () => [] }
 });
 
-defineEmits(['openAdd', 'navigate']);
+const emit = defineEmits(['openAdd', 'navigate', 'refresh']);
+
+const usingTemplateId = ref(null);
+const showNewTpl = ref(false);
+const creatingTpl = ref(false);
+const newTpl = ref({ title: '', amount: '', categoryId: null });
+const expenseCats = computed(() => props.categories.filter((c) => c.typeId === 2 || c.typeId === 3));
+
+async function useTemplate(tpl) {
+  if (usingTemplateId.value) return;
+  usingTemplateId.value = tpl.id;
+  try {
+    await api.useQuickTemplate(tpl.id);
+    emit('refresh');
+  } finally {
+    usingTemplateId.value = null;
+  }
+}
+
+async function createTemplate() {
+  if (creatingTpl.value) return;
+  creatingTpl.value = true;
+  try {
+    const catId = newTpl.value.categoryId || expenseCats.value[0]?.id;
+    await api.createQuickTemplate({
+      title: newTpl.value.title,
+      amount: Number(newTpl.value.amount),
+      categoryId: catId
+    });
+    newTpl.value = { title: '', amount: '', categoryId: null };
+    showNewTpl.value = false;
+    emit('refresh');
+  } finally {
+    creatingTpl.value = false;
+  }
+}
+
+async function deleteTemplate(id) {
+  await api.deleteQuickTemplate(id);
+  emit('refresh');
+}
 
 const ratesList = computed(() => props.marketRates?.rates || []);
 
@@ -118,6 +164,45 @@ const doughnutOptions = {
           <span class="text-slate-500 font-medium">{{ r.name }}:</span>
           <strong class="text-slate-900">{{ formatTRY(r.sell) }}</strong>
           <span :class="r.change.includes('-') ? 'text-rose-600' : 'text-emerald-600'" class="text-[11px]">{{ r.change }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hızlı İşlem Şablonları -->
+    <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-xs space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+          <Zap class="w-4 h-4 text-amber-500" /> Hızlı İşlem Şablonları (Tek Tıkla Ekle)
+        </div>
+        <button @click="showNewTpl = !showNewTpl" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 cursor-pointer">
+          {{ showNewTpl ? 'Kapat' : '+ Şablon Ekle' }}
+        </button>
+      </div>
+
+      <form v-if="showNewTpl" @submit.prevent="createTemplate" class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1">
+        <input v-model="newTpl.title" type="text" required placeholder="Örn: Haftalık Market" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs" />
+        <CurrencyInput v-model="newTpl.amount" required placeholder="Tutar (₺)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs" />
+        <select v-model="newTpl.categoryId" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white">
+          <option v-for="c in expenseCats" :key="c.id" :value="c.id">{{ c.name }}</option>
+        </select>
+        <button :disabled="creatingTpl" type="submit" class="py-1.5 px-3 rounded-xl bg-emerald-600 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer">
+          {{ creatingTpl ? 'Kaydediliyor...' : 'Şablon Kaydet' }}
+        </button>
+      </form>
+
+      <div v-if="quickTemplates.length === 0" class="text-xs text-slate-400">
+        Sık yaptığınız harcamalar için "+ Şablon Ekle" ile tek tıkla ekleme kısayolu oluşturabilirsiniz.
+      </div>
+      <div v-else class="flex flex-wrap gap-2">
+        <div v-for="tpl in quickTemplates" :key="tpl.id"
+          class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+          <button :disabled="usingTemplateId === tpl.id" @click="useTemplate(tpl)"
+            class="px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50 cursor-pointer transition">
+            ⚡ {{ usingTemplateId === tpl.id ? 'Ekleniyor...' : `${tpl.title} · ${formatTRY(tpl.amount)}` }}
+          </button>
+          <button @click="deleteTemplate(tpl.id)" title="Şablonu sil" class="px-2 py-1.5 text-slate-400 hover:text-rose-600 border-l border-slate-200 cursor-pointer">
+            <X class="w-3 h-3" />
+          </button>
         </div>
       </div>
     </div>

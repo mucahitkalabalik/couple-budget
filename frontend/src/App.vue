@@ -17,7 +17,8 @@ import {
   ShoppingBag,
   Menu,
   X,
-  Lightbulb
+  Lightbulb,
+  Calendar
 } from 'lucide-vue-next';
 import { api } from './utils/api';
 import { MONTH_NAMES_TR } from './utils/format';
@@ -30,6 +31,7 @@ import HouseholdView from './components/HouseholdView.vue';
 import AnnualView from './components/AnnualView.vue';
 import ShoppingView from './components/ShoppingView.vue';
 import InsightsView from './components/InsightsView.vue';
+import CalendarView from './components/CalendarView.vue';
 import TransactionModal from './components/TransactionModal.vue';
 
 const authLoading = ref(true);
@@ -68,17 +70,19 @@ const categories = ref([]);
 const savingsGoals = ref([]);
 const bills = ref([]);
 const shoppingItems = ref([]);
+const quickTemplates = ref([]);
 const marketRates = ref(null);
 
 async function loadAll() {
   if (!session.value) return;
-  const [dash, txList, catList, goalList, billList, shopList, rates] = await Promise.all([
+  const [dash, txList, catList, goalList, billList, shopList, tplList, rates] = await Promise.all([
     api.getDashboard({ year: selectedYear.value, month: selectedMonth.value, scope: scopeFilter.value }),
     api.getTransactions({ year: selectedYear.value, month: selectedMonth.value }),
     api.getCategories(),
     api.getSavings(),
     api.getBills(),
     api.getShopping(),
+    api.getQuickTemplates(),
     api.getRates().catch(() => null)
   ]);
   dashboardData.value = dash;
@@ -87,6 +91,7 @@ async function loadAll() {
   savingsGoals.value = goalList;
   bills.value = billList;
   shoppingItems.value = shopList;
+  quickTemplates.value = tplList;
   if (rates) marketRates.value = rates;
 }
 
@@ -143,6 +148,7 @@ const tabs = [
   { id: 'transactions', label: 'İşlemler', icon: ListOrdered },
   { id: 'savings', label: 'Birikimler', icon: PiggyBank },
   { id: 'bills', label: 'Sabit Masraflar', icon: Receipt },
+  { id: 'calendar', label: 'Takvim', icon: Calendar },
   { id: 'shopping', label: 'Alınacaklar', icon: ShoppingBag },
   { id: 'insights', label: 'Öneriler', icon: Lightbulb },
   { id: 'annual', label: 'Yıllık Özet', icon: TrendingUp },
@@ -294,8 +300,11 @@ const tabs = [
         v-if="activeTab === 'dashboard' && dashboardData"
         :data="dashboardData"
         :marketRates="marketRates"
+        :quickTemplates="quickTemplates"
+        :categories="categories"
         @openAdd="showAddModal = true"
         @navigate="activeTab = $event"
+        @refresh="loadAll"
       />
       <TransactionsView
         v-else-if="activeTab === 'transactions'"
@@ -318,6 +327,14 @@ const tabs = [
         v-else-if="activeTab === 'bills'"
         :bills="bills"
         :categories="categories"
+        @refresh="loadAll"
+      />
+      <CalendarView
+        v-else-if="activeTab === 'calendar'"
+        :year="selectedYear"
+        :month="selectedMonth"
+        :bills="bills"
+        :transactions="transactions"
         @refresh="loadAll"
       />
       <ShoppingView
