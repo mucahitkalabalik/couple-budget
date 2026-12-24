@@ -99,5 +99,14 @@ export const api = {
       throw err;
     }
     return data;
-  }
+  },
+  parseStatementGemini: async (file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch('/api/assistant/parse-statement', { method: 'POST', body: fd, credentials: 'include' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.message || 'Ekstre okunamadı');
+    return data;
+  },
+  importParsedStatement: (items) => request('/api/assistant/import-parsed', { method: 'POST', body: JSON.stringify(items) })
 };

@@ -175,6 +175,29 @@ public class DashboardController : ControllerBase
 
         var recurringMonthlyTotal = activeBills.Sum(b => b.ExpectedAmount);
 
+        // Acil Durum Güvence Sayacı ("Kaç Ay Dayanırız?")
+        var threeMonthsAgo = monthStart.AddMonths(-2);
+        var recentOutflows = await _db.Transactions
+            .Where(t => t.HouseholdId == user.HouseholdId &&
+                        (t.Type == TransactionType.Expense || t.Type == TransactionType.FixedCost) &&
+                        t.TransactionDate >= threeMonthsAgo &&
+                        t.TransactionDate < monthEnd)
+            .ToListAsync();
+
+        var activeMonthsCount = Math.Max(1, recentOutflows
+            .Select(t => new { t.TransactionDate.Year, t.TransactionDate.Month })
+            .Distinct()
+            .Count());
+
+        var avgMonthlyBurn = recentOutflows.Sum(t => t.Amount) / activeMonthsCount;
+        if (avgMonthlyBurn <= 0) avgMonthlyBurn = recurringMonthlyTotal > 0 ? recurringMonthlyTotal : household.MonthlySpendingLimit;
+
+        var totalSavedPortfolio = goals.Sum(g => g.CurrentAmount);
+        double totalMonthsRunway = avgMonthlyBurn > 0 ? (double)(totalSavedPortfolio / avgMonthlyBurn) : 0;
+        int runwayMonths = (int)Math.Floor(totalMonthsRunway);
+        int runwayDays = (int)Math.Round((totalMonthsRunway - runwayMonths) * 30);
+        if (runwayDays == 30) { runwayMonths++; runwayDays = 0; }
+
         return Ok(new
         {
             period = new { year = targetYear, month = targetMonth },
@@ -213,6 +236,13 @@ public class DashboardController : ControllerBase
                 installmentsTotal = nextMonthInstallments,
                 recurringBillsTotal = recurringMonthlyTotal,
                 combinedTotal = nextMonthInstallments + recurringMonthlyTotal
+            },
+            emergencyRunway = new
+            {
+                totalSaved = totalSavedPortfolio,
+                avgMonthlyBurn = Math.Round(avgMonthlyBurn, 0),
+                months = runwayMonths,
+                days = runwayDays
             },
             recentTransactions = monthTx.Take(8).Select(t => new
             {

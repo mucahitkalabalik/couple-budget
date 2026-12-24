@@ -21,7 +21,8 @@ import {
   Calendar,
   SlidersHorizontal,
   BellRing,
-  Bot
+  Bot,
+  ChevronDown
 } from 'lucide-vue-next';
 import { api } from './utils/api';
 import { MONTH_NAMES_TR } from './utils/format';
@@ -47,6 +48,7 @@ const showAddModal = ref(false);
 const modalInitialDate = ref('');
 const modalInitialType = ref(2);
 const mobileMenuOpen = ref(false);
+const moreMenuOpen = ref(false);
 
 function openAddFor(opts = {}) {
   modalInitialDate.value = opts.date || '';
@@ -58,6 +60,7 @@ const isDark = ref(localStorage.getItem('evbutcesi_theme') === 'dark');
 function selectTab(tabId) {
   activeTab.value = tabId;
   mobileMenuOpen.value = false;
+  moreMenuOpen.value = false;
 }
 
 function applyTheme(dark) {
@@ -161,19 +164,24 @@ async function handleLogout() {
   dashboardData.value = null;
 }
 
-const tabs = [
+const primaryTabs = [
   { id: 'dashboard', label: 'Genel Bakış', icon: LayoutDashboard },
   { id: 'transactions', label: 'İşlemler', icon: ListOrdered },
   { id: 'savings', label: 'Birikimler', icon: PiggyBank },
   { id: 'bills', label: 'Sabit Masraflar', icon: Receipt },
   { id: 'calendar', label: 'Takvim', icon: Calendar },
+  { id: 'assistant', label: 'Asistan', icon: Bot }
+];
+
+const secondaryTabs = [
   { id: 'shopping', label: 'Alınacaklar', icon: ShoppingBag },
   { id: 'insights', label: 'Öneriler', icon: Lightbulb },
-  { id: 'assistant', label: 'Asistan', icon: Bot },
   { id: 'simulator', label: 'Simülatör', icon: SlidersHorizontal },
   { id: 'annual', label: 'Yıllık Özet', icon: TrendingUp },
   { id: 'household', label: 'Hane & Ayarlar', icon: Settings }
 ];
+
+const tabs = [...primaryTabs, ...secondaryTabs];
 </script>
 
 <template>
@@ -243,20 +251,46 @@ const tabs = [
         </div>
       </div>
 
-      <!-- Masaüstü Sekmeler -->
-      <div class="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 gap-0.5 overflow-x-auto no-scrollbar">
+      <!-- Masaüstü Sekmeler (Sadeleştirilmiş) -->
+      <div class="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 items-center gap-1">
         <button
-          v-for="tab in tabs"
+          v-for="tab in primaryTabs"
           :key="tab.id"
           @click="selectTab(tab.id)"
           :class="activeTab === tab.id
             ? 'border-emerald-600 text-emerald-700 bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:bg-emerald-500/15'
             : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
-          class="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition cursor-pointer"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition cursor-pointer"
         >
           <component :is="tab.icon" class="w-4 h-4" />
           {{ tab.label }}
         </button>
+
+        <div class="relative">
+          <button
+            @click="moreMenuOpen = !moreMenuOpen"
+            :class="secondaryTabs.some(t => t.id === activeTab)
+              ? 'border-emerald-600 text-emerald-700 bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:bg-emerald-500/15'
+              : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
+            class="inline-flex items-center gap-1 px-3.5 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition cursor-pointer"
+          >
+            <span>Diğer</span>
+            <ChevronDown class="w-3.5 h-3.5" />
+          </button>
+          <div v-if="moreMenuOpen"
+            class="absolute left-0 top-full mt-1 w-48 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50">
+            <button
+              v-for="tab in secondaryTabs"
+              :key="tab.id"
+              @click="selectTab(tab.id)"
+              :class="activeTab === tab.id ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'"
+              class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
+            >
+              <component :is="tab.icon" class="w-4 h-4" />
+              {{ tab.label }}
+            </button>
+          </div>
+        </div>
       </div>
     </header>
 

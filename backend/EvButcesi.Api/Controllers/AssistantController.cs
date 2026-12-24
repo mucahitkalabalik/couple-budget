@@ -179,4 +179,141 @@ public class AssistantController : ControllerBase
             return BadRequest(new { message = ex.Message });
         }
     }
+
+    [HttpPost("parse-statement")]
+    public async Task<IActionResult> ParseStatement([FromForm] IFormFile file, CancellationToken ct)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return Unauthorized();
+        if (!_gemini.IsConfigured)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "Gemini API anahtarı sunucuda tanımlı değil." });
+
+        if (file is null || file.Length == 0 || file.Length > 15 * 1024 * 1024)
+            return BadRequest(new { message = "Geçerli bir PDF veya ekran görüntüsü seçin (en fazla 15 MB)." });
+
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms, ct);
+        var bytes = ms.ToArray();
+
+        var mime = file.ContentType;
+        if (string.IsNullOrWhiteSpace(mime) || mime == "application/octet-stream")
+        {
+            mime = Path.GetExtension(file.FileName).ToLowerInvariant() == ".pdf" ? "application/pdf" : "image/jpeg";
+        }
+
+        var categories = await _db.Categories
+            .Where(c => c.HouseholdId == user.HouseholdId && (c.Type == TransactionType.Expense || c.Type == TransactionType.FixedCost))
+            .Select(c => new { c.Id, c.Name })
+            .ToListAsync(ct);
+
+        var catListText = string.Join(", ", categories.Select(c => $"{c.Id}:{c.Name}"));
+        var fallbackCatId = categories.FirstOrDefault()?.Id ?? 0;
+
+        var systemPrompt = $$"""
+            Bu banka/kredi kartı ekstresi (PDF veya ekran görüntüsü) içindeki tüm harcama satırlarını oku ve sadece geçerli bir JSON dizisi (array) döndür.
+            Kullanılabilir kategoriler (Id:Ad): {{catListText}}
+            JSON formatı:
+            [
+              {
+                "title": "İşlem/Mağaza adı",
+                "amount": 0.00,
+                "transactionDate": "YYYY-MM-DD",
+                "categoryId": {{fallbackCatId}},
+                "installmentTotal": 1
+              }
+            ]
+            Kurallar:
+            - Sadece harcama/ödeme satırlarını al (bakiye, devir, asgari ödeme satırlarını alma).
+            - amount pozitif sayısal tutar olmalı.
+            - Taksit bilgisi varsa (ör. 2/6) installmentTotal içine toplam taksit sayısını yaz, yoksa 1 yaz.
+            - Tarih okunamıyorsa bugünün tarihini ({{DateTime.Today:yyyy-MM-dd}}) yaz.
+            """;
+
+        try
+        {
+            var jsonText = await _gemini.GenerateAsync(
+                systemPrompt,
+                [new GeminiTurn("user", "Ekstreyi JSON dizisi olarak çıkar.")],
+                imageBytes: bytes,
+                imageMimeType: mime,
+                jsonOutput: true,
+                ct: ct);
+
+            using var doc = JsonDocument.Parse(jsonText);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                return BadRequest(new { message = "Ekstre satırları okunamadı." });
+
+            var parsedItems = new List<object>();
+            foreach (var el in doc.RootElement.EnumerateArray())
+            {
+                var title = el.TryGetProperty("title", out var tEl) ? tEl.GetString() : null;
+                decimal amt = el.TryGetProperty("amount", out var aEl) && aEl.TryGetDecimal(out var d) ? Math.Abs(d) : 0m;
+                if (string.IsNullOrWhiteSpace(title) || amt <= 0) continue;
+
+                var dateStr = el.TryGetProperty("transactionDate", out var dtEl) ? dtEl.GetString() : DateTime.Today.ToString("yyyy-MM-dd");
+                int catId = el.TryGetProperty("categoryId", out var cEl) && cEl.TryGetInt32(out var cid) ? cid : fallbackCatId;
+                if (!categories.Any(c => c.Id == catId)) catId = fallbackCatId;
+
+                int inst = el.TryGetProperty("installmentTotal", out var iEl) && iEl.TryGetInt32(out var it) ? Math.Clamp(it, 1, 36) : 1;
+
+                parsedItems.Add(new
+                {
+                    title = title.Trim().Length > 150 ? title.Trim()[..150] : title.Trim(),
+                    amount = amt,
+                    transactionDate = dateStr,
+                    categoryId = catId,
+                    installmentTotal = inst
+                });
+            }
+
+            return Ok(new { items = parsedItems });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("import-parsed")]
+    public async Task<IActionResult> ImportParsed([FromBody] List<ParsedStatementItemDto> items)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return Unauthorized();
+        if (items is null || items.Count == 0)
+            return BadRequest(new { message = "İçe aktarılacak satır yok." });
+
+        var validCats = await _db.Categories
+            .Where(c => c.HouseholdId == user.HouseholdId)
+            .ToDictionaryAsync(c => c.Id, c => c.Type);
+
+        var added = 0;
+        foreach (var item in items)
+        {
+            if (item.Amount <= 0 || string.IsNullOrWhiteSpace(item.Title)) continue;
+            if (!validCats.TryGetValue(item.CategoryId, out var catType)) continue;
+
+            var dt = DateTime.TryParse(item.TransactionDate, out var parsedDt) ? parsedDt.Date : DateTime.Today;
+            _db.Transactions.Add(new FinancialTransaction
+            {
+                HouseholdId = user.HouseholdId,
+                UserId = user.Id,
+                CategoryId = item.CategoryId,
+                Type = catType,
+                Scope = TransactionScope.Shared,
+                Title = item.Title.Trim(),
+                Amount = item.Amount,
+                TransactionDate = dt,
+                PaymentMethod = "Kart",
+                InstallmentTotal = Math.Clamp(item.InstallmentTotal, 1, 36),
+                InstallmentIndex = 1,
+                Notes = "Gemini Ekstre Okuyucu ile eklendi"
+            });
+            added++;
+        }
+
+        await _db.SaveChangesAsync();
+        return Ok(new { count = added, message = $"{added} adet işlem başarıyla içe aktarıldı." });
+    }
 }
+
+public record ParsedStatementItemDto(string Title, decimal Amount, string? TransactionDate, int CategoryId, int InstallmentTotal = 1);

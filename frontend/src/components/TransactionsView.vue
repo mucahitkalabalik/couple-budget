@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { Plus, Trash2, Search, Download, Upload } from 'lucide-vue-next';
+import { Plus, Trash2, Search, Download, Upload, Sparkles, X } from 'lucide-vue-next';
 import { api } from '../utils/api';
 import { formatTRY, formatDateTR, TYPE_META } from '../utils/format';
 
@@ -20,6 +20,45 @@ const scopeFilter = ref('');
 const memberFilter = ref('');
 const importing = ref(false);
 const fileInput = ref(null);
+const smartInput = ref(null);
+const scanningSmart = ref(false);
+const parsedPreview = ref([]);
+const importingParsed = ref(false);
+
+async function onSmartFileSelected(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  scanningSmart.value = true;
+  try {
+    const res = await api.parseStatementGemini(file);
+    parsedPreview.value = (res.items || []).map((x) => ({ ...x, selected: true }));
+    if (parsedPreview.value.length === 0) {
+      alert('Ekstreden harcama satırı okunamadı.');
+    }
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    scanningSmart.value = false;
+    if (smartInput.value) smartInput.value.value = '';
+  }
+}
+
+async function confirmImportParsed() {
+  if (importingParsed.value) return;
+  const chosen = parsedPreview.value.filter((x) => x.selected);
+  if (chosen.length === 0) return;
+  importingParsed.value = true;
+  try {
+    const res = await api.importParsedStatement(chosen);
+    parsedPreview.value = [];
+    alert(res.message);
+    emit('refresh');
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    importingParsed.value = false;
+  }
+}
 
 function exportExcel() {
   window.location.href = `/api/transactions/export?year=${props.year}&month=${props.month}`;
@@ -94,10 +133,15 @@ async function removeTx(id) {
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <input ref="smartInput" type="file" accept=".pdf,image/*" class="hidden" @change="onSmartFileSelected" />
+        <button @click="smartInput?.click()" :disabled="scanningSmart"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold disabled:opacity-60 cursor-pointer">
+          <Sparkles class="w-4 h-4" /> {{ scanningSmart ? 'Gemini Okuyor...' : 'Ekstre PDF / Görsel Oku' }}
+        </button>
         <input ref="fileInput" type="file" accept=".xlsx,.csv" class="hidden" @change="onFileSelected" />
         <button @click="fileInput?.click()" :disabled="importing"
           class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold cursor-pointer">
-          <Upload class="w-4 h-4" /> {{ importing ? 'Yükleniyor...' : 'Ekstre İçe Aktar' }}
+          <Upload class="w-4 h-4" /> {{ importing ? 'Yükleniyor...' : 'Excel / CSV' }}
         </button>
         <button @click="exportExcel"
           class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold cursor-pointer">
@@ -107,6 +151,39 @@ async function removeTx(id) {
           class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer">
           <Plus class="w-4 h-4" /> Yeni İşlem
         </button>
+      </div>
+    </div>
+
+    <!-- Gemini Ekstre Önizleme -->
+    <div v-if="parsedPreview.length > 0" class="bg-white rounded-2xl p-5 border border-indigo-200 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h4 class="text-sm font-bold text-slate-900">Gemini Tarafından Okunan Ekstre Satırları ({{ parsedPreview.length }})</h4>
+          <p class="text-xs text-slate-500">İçe aktarmak istediğiniz satırları kontrol edip onaylayın.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button :disabled="importingParsed" @click="confirmImportParsed"
+            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer">
+            {{ importingParsed ? 'Aktarılıyor...' : 'Seçilenleri İçe Aktar' }}
+          </button>
+          <button @click="parsedPreview = []" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer">
+            <X class="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      <div class="max-h-72 overflow-y-auto divide-y divide-slate-100">
+        <label v-for="(item, idx) in parsedPreview" :key="idx" class="py-2 flex items-center justify-between gap-3 text-xs cursor-pointer">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <input type="checkbox" v-model="item.selected" class="w-4 h-4 rounded text-indigo-600" />
+            <span class="text-slate-400 shrink-0">{{ item.transactionDate }}</span>
+            <span class="font-medium text-slate-800 truncate">{{ item.title }}</span>
+            <span v-if="item.installmentTotal > 1" class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px]">
+              {{ item.installmentTotal }} Taksit
+            </span>
+          </div>
+          <strong class="text-slate-900 shrink-0">{{ formatTRY(item.amount) }}</strong>
+        </label>
       </div>
     </div>
 

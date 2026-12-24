@@ -19,7 +19,8 @@ import {
   Plus,
   BellRing,
   Zap,
-  X
+  X,
+  ShieldCheck
 } from 'lucide-vue-next';
 import { api } from '../utils/api';
 import { formatTRY, formatDateTR, TYPE_META } from '../utils/format';
@@ -155,18 +156,8 @@ const doughnutOptions = {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Canlı Döviz & Altın Özeti -->
-    <div v-if="ratesList.length > 0" class="bg-white rounded-2xl px-4 py-3 border border-slate-100 shadow-xs flex flex-wrap items-center justify-between gap-3">
-      <span class="text-xs font-bold text-slate-700">Canlı Kurlar:</span>
-      <div class="flex flex-wrap items-center gap-4 text-xs">
-        <div v-for="r in ratesList" :key="r.code" class="flex items-center gap-1.5">
-          <span class="text-slate-500 font-medium">{{ r.name }}:</span>
-          <strong class="text-slate-900">{{ formatTRY(r.sell) }}</strong>
-          <span :class="r.change.includes('-') ? 'text-rose-600' : 'text-emerald-600'" class="text-[11px]">{{ r.change }}</span>
-        </div>
-      </div>
-    </div>
+  <div class="space-y-7">
+    <!-- Özet Kartlar -->
 
     <!-- Hızlı İşlem Şablonları -->
     <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-xs space-y-3">
@@ -252,14 +243,14 @@ const doughnutOptions = {
       </div>
     </div>
 
-    <!-- Bütçe Limiti, Gelecek Ay Yükü ve Ödenmemiş Faturalar -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs">
-        <div class="flex items-center justify-between mb-2">
+    <!-- Bütçe Limiti, Kaç Ay Dayanırız ve Gelecek Ödemeler -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-3">
           <div>
-            <h3 class="text-sm font-bold text-slate-900">Aylık Harcama + Masraf Limiti</h3>
+            <h3 class="text-sm font-bold text-slate-900">Aylık Harcama Limiti</h3>
             <p class="text-xs text-slate-500">
-              {{ formatTRY(s.totalOutflow) }} / {{ formatTRY(s.monthlySpendingLimit) }} kullanıldı
+              {{ formatTRY(s.totalOutflow) }} / {{ formatTRY(s.monthlySpendingLimit) }}
             </p>
           </div>
           <span
@@ -269,7 +260,7 @@ const doughnutOptions = {
             %{{ budgetUsagePct }}
           </span>
         </div>
-        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
           <div
             class="h-full rounded-full transition-all duration-500"
             :class="budgetUsagePct >= 90 ? 'bg-rose-500' : budgetUsagePct >= 75 ? 'bg-amber-500' : 'bg-emerald-500'"
@@ -278,13 +269,20 @@ const doughnutOptions = {
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs">
-        <p class="text-xs font-medium text-slate-500 mb-1">Gelecek Ay Sabit + Taksit Yükü</p>
-        <p class="text-lg font-bold text-slate-900">{{ formatTRY(data.nextMonthLoad?.combinedTotal || 0) }}</p>
-        <p class="text-xs text-slate-500 mt-1">
-          Sabit Faturalar: {{ formatTRY(data.nextMonthLoad?.recurringBillsTotal || 0) }} ·
-          Taksitler: {{ formatTRY(data.nextMonthLoad?.installmentsTotal || 0) }}
-        </p>
+      <!-- Kaç Ay Dayanırız? -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-medium text-slate-500 mb-1">Acil Durum Güvencesi ("Kaç Ay Dayanırız?")</p>
+          <p class="text-xl font-bold text-emerald-600">
+            {{ data.emergencyRunway?.months || 0 }} Ay {{ data.emergencyRunway?.days || 0 }} Gün
+          </p>
+          <p class="text-[11px] text-slate-400 mt-1">
+            Ort. Aylık Gider: {{ formatTRY(data.emergencyRunway?.avgMonthlyBurn || 0) }}
+          </p>
+        </div>
+        <div class="p-3 rounded-2xl bg-emerald-50 text-emerald-600 shrink-0">
+          <ShieldCheck class="w-6 h-6" />
+        </div>
       </div>
 
       <div
@@ -292,13 +290,15 @@ const doughnutOptions = {
         class="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs flex items-center justify-between cursor-pointer hover:border-indigo-200 transition"
       >
         <div>
-          <p class="text-xs font-medium text-slate-500 mb-1">Bu Ay Bekleyen Faturalar</p>
-          <p class="text-lg font-bold text-slate-900">
-            {{ data.billsOverview.unpaidCount }} adet · {{ formatTRY(data.billsOverview.unpaidTotal) }}
+          <p class="text-xs font-medium text-slate-500 mb-1">Bekleyen Faturalar & Gelecek Ay Yükü</p>
+          <p class="text-base font-bold text-slate-900">
+            {{ data.billsOverview.unpaidCount }} fatura ({{ formatTRY(data.billsOverview.unpaidTotal) }})
           </p>
-          <p class="text-xs text-indigo-600 font-medium mt-1">Ödeme yapmak için tıklayın →</p>
+          <p class="text-[11px] text-indigo-600 font-medium mt-1">
+            Gelecek Ay Sabit+Taksit: {{ formatTRY(data.nextMonthLoad?.combinedTotal || 0) }} →
+          </p>
         </div>
-        <div class="p-3 rounded-2xl bg-indigo-50 text-indigo-600">
+        <div class="p-3 rounded-2xl bg-indigo-50 text-indigo-600 shrink-0">
           <BellRing class="w-6 h-6" />
         </div>
       </div>
