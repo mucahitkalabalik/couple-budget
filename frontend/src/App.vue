@@ -244,7 +244,7 @@ const tabs = [
       </div>
 
       <!-- Masaüstü Sekmeler -->
-      <div class="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 gap-1 overflow-x-auto">
+      <div class="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 gap-0.5 overflow-x-auto no-scrollbar">
         <button
           v-for="tab in tabs"
           :key="tab.id"
@@ -252,7 +252,7 @@ const tabs = [
           :class="activeTab === tab.id
             ? 'border-emerald-600 text-emerald-700 bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:bg-emerald-500/15'
             : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
-          class="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition cursor-pointer"
+          class="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold border-b-2 whitespace-nowrap transition cursor-pointer"
         >
           <component :is="tab.icon" class="w-4 h-4" />
           {{ tab.label }}
