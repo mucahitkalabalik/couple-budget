@@ -41,7 +41,15 @@ const session = ref(null);
 
 const activeTab = ref('dashboard');
 const showAddModal = ref(false);
+const modalInitialDate = ref('');
+const modalInitialType = ref(2);
 const mobileMenuOpen = ref(false);
+
+function openAddFor(opts = {}) {
+  modalInitialDate.value = opts.date || '';
+  modalInitialType.value = opts.type || 2;
+  showAddModal.value = true;
+}
 const isDark = ref(localStorage.getItem('evbutcesi_theme') === 'dark');
 
 function selectTab(tabId) {
@@ -202,7 +210,7 @@ const tabs = [
             <option value="mine">Sadece Benim</option>
           </select>
 
-          <button @click="showAddModal = true"
+          <button @click="openAddFor()"
             class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
             <Plus class="w-4 h-4" /> İşlem Ekle
           </button>
@@ -339,6 +347,7 @@ const tabs = [
         :bills="bills"
         :transactions="transactions"
         @refresh="loadAll"
+        @addForDate="openAddFor"
       />
       <ShoppingView
         v-else-if="activeTab === 'shopping'"
@@ -372,6 +381,8 @@ const tabs = [
       :open="showAddModal"
       :categories="categories"
       :savingsGoals="savingsGoals"
+      :initialDate="modalInitialDate"
+      :initialType="modalInitialType"
       @close="showAddModal = false"
       @saved="loadAll"
     />

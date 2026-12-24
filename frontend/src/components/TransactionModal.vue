@@ -8,7 +8,9 @@ import CurrencyInput from './CurrencyInput.vue';
 const props = defineProps({
   open: Boolean,
   categories: { type: Array, default: () => [] },
-  savingsGoals: { type: Array, default: () => [] }
+  savingsGoals: { type: Array, default: () => [] },
+  initialDate: { type: String, default: '' },
+  initialType: { type: Number, default: 2 }
 });
 
 const emit = defineEmits(['close', 'saved']);
@@ -75,6 +77,16 @@ const form = ref({
 
 const filteredCategories = computed(() =>
   props.categories.filter((c) => c.typeId === form.value.type)
+);
+
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) {
+      form.value.transactionDate = props.initialDate || todayStr;
+      form.value.type = props.initialType || 2;
+    }
+  }
 );
 
 watch(

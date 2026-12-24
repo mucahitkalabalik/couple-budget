@@ -1,8 +1,8 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { Calendar as CalendarIcon, CheckCircle2, Clock, CreditCard } from 'lucide-vue-next';
+import { Calendar as CalendarIcon, CheckCircle2, Clock, CreditCard, Plus, Trash2 } from 'lucide-vue-next';
 import { api } from '../utils/api';
-import { formatTRY, MONTH_NAMES_TR } from '../utils/format';
+import { formatTRY, MONTH_NAMES_TR, TYPE_META } from '../utils/format';
 
 const props = defineProps({
   year: { type: Number, required: true },
@@ -11,7 +11,7 @@ const props = defineProps({
   transactions: { type: Array, default: () => [] }
 });
 
-const emit = defineEmits(['refresh']);
+const emit = defineEmits(['refresh', 'addForDate']);
 
 const selectedDay = ref(new Date().getDate());
 const payingId = ref(null);
@@ -38,8 +38,24 @@ function getInstallmentsForDay(day) {
   return installments.value.filter((t) => new Date(t.transactionDate).getDate() === day);
 }
 
+function getDayTransactions(day) {
+  return props.transactions.filter((t) => new Date(t.transactionDate).getDate() === day);
+}
+
+const selectedDateStr = computed(() => {
+  const m = String(props.month).padStart(2, '0');
+  const d = String(selectedDay.value).padStart(2, '0');
+  return `${props.year}-${m}-${d}`;
+});
+
 const selectedDayBills = computed(() => getBillsForDay(selectedDay.value));
-const selectedDayInstallments = computed(() => getInstallmentsForDay(selectedDay.value));
+const selectedDayTransactions = computed(() => getDayTransactions(selectedDay.value));
+
+async function removeTx(id) {
+  if (!confirm('Bu işlemi silmek istiyor musunuz?')) return;
+  await api.deleteTransaction(id);
+  emit('refresh');
+}
 
 const isToday = (day) => {
   const now = new Date();
@@ -115,14 +131,34 @@ async function markBillPaid(bill) {
       </div>
     </div>
 
-    <!-- Seçili Gün Detayı -->
-    <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs space-y-3">
-      <h4 class="text-sm font-bold text-slate-900">
-        {{ selectedDay }} {{ MONTH_NAMES_TR[month - 1] }} {{ year }} Ödemeleri
-      </h4>
+    <!-- Seçili Gün Detayı ve İşlem Ekleme -->
+    <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h4 class="text-sm font-bold text-slate-900">
+          {{ selectedDay }} {{ MONTH_NAMES_TR[month - 1] }} {{ year }} · İşlemler & Ödemeler
+        </h4>
+        <div class="flex flex-wrap gap-1.5">
+          <button @click="$emit('addForDate', { date: selectedDateStr, type: 1 })"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+            <Plus class="w-3.5 h-3.5" /> Gelir
+          </button>
+          <button @click="$emit('addForDate', { date: selectedDateStr, type: 2 })"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer">
+            <Plus class="w-3.5 h-3.5" /> Harcama
+          </button>
+          <button @click="$emit('addForDate', { date: selectedDateStr, type: 3 })"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
+            <Plus class="w-3.5 h-3.5" /> Masraf
+          </button>
+          <button @click="$emit('addForDate', { date: selectedDateStr, type: 4 })"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer">
+            <Plus class="w-3.5 h-3.5" /> Birikim
+          </button>
+        </div>
+      </div>
 
-      <div v-if="selectedDayBills.length === 0 && selectedDayInstallments.length === 0" class="text-xs text-slate-400 py-4">
-        Bu gün için planlanmış fatura veya taksit ödemesi yok.
+      <div v-if="selectedDayBills.length === 0 && selectedDayTransactions.length === 0" class="text-xs text-slate-400 py-4">
+        Bu gün için kayıtlı işlem veya fatura yok. Yukarıdaki butonlardan bu tarihe doğrudan ekleme yapabilirsiniz.
       </div>
 
       <div v-else class="divide-y divide-slate-100">
@@ -143,15 +179,26 @@ async function markBillPaid(bill) {
           </div>
         </div>
 
-        <div v-for="t in selectedDayInstallments" :key="'det-t-' + t.id" class="py-3 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <CreditCard class="w-4 h-4 text-indigo-600 shrink-0" />
-            <div>
-              <p class="text-sm font-semibold text-slate-900">{{ t.title }}</p>
-              <p class="text-xs text-slate-500">{{ t.categoryName }} · {{ t.installmentIndex }}/{{ t.installmentTotal }} Taksit</p>
+        <div v-for="t in selectedDayTransactions" :key="'det-t-' + t.id" class="py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <CreditCard v-if="t.installmentTotal > 1" class="w-4 h-4 text-indigo-600 shrink-0" />
+            <span v-else class="w-2.5 h-2.5 rounded-full shrink-0" :style="{ backgroundColor: t.categoryColor }"></span>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-slate-900 truncate">{{ t.title }}</p>
+              <p class="text-xs text-slate-500">
+                {{ t.categoryName }} · {{ t.ownerName }}
+                <span v-if="t.installmentTotal > 1"> · {{ t.installmentIndex }}/{{ t.installmentTotal }} Taksit</span>
+              </p>
             </div>
           </div>
-          <span class="text-sm font-bold text-indigo-600">{{ formatTRY(t.amount) }}</span>
+          <div class="flex items-center gap-3">
+            <span :class="TYPE_META[t.type]?.text" class="text-sm font-bold">
+              {{ TYPE_META[t.type]?.sign }}{{ formatTRY(t.amount) }}
+            </span>
+            <button @click="removeTx(t.id)" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer">
+              <Trash2 class="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
     </div>
