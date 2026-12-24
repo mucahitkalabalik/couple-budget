@@ -18,13 +18,11 @@ const newGoal = ref({
   title: '',
   targetAmount: '',
   currentAmount: 0,
-  quantity: 0,
-  assetType: 'Çeyrek Altın',
-  color: '#eab308',
   targetDate: ''
 });
 
 const activeContributeId = ref(null);
+const contributeAssetType = ref('TL');
 const contributeQty = ref('');
 const contributeTry = ref('');
 const contributeNote = ref('');
@@ -36,8 +34,7 @@ const assetToRateCode = {
   'Çeyrek Altın': 'CEYREK',
   'Yarım Altın': 'YARIM',
   USD: 'USD',
-  EUR: 'EUR',
-  Altın: 'GRAM'
+  EUR: 'EUR'
 };
 
 const rateMap = computed(() => {
@@ -47,10 +44,6 @@ const rateMap = computed(() => {
   }
   return map;
 });
-
-function isUnitAsset(assetType) {
-  return Boolean(assetToRateCode[assetType]);
-}
 
 function getLiveRate(assetType) {
   const code = assetToRateCode[assetType];
@@ -62,31 +55,23 @@ function formatAssetQty(qty, assetType) {
   const formatted = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(num);
   if (assetType === 'USD') return `$${formatted}`;
   if (assetType === 'EUR') return `€${formatted}`;
-  if (assetType === 'Gram Altın' || assetType === 'Altın') return `${formatted} gr`;
+  if (assetType === 'Gram Altın') return `${formatted} gr`;
   if (assetType === 'Çeyrek Altın') return `${formatted} Çeyrek`;
   if (assetType === 'Yarım Altın') return `${formatted} Yarım`;
   return formatTRY(num);
 }
 
-function getGoalLiveTryValue(goal) {
-  if (isUnitAsset(goal.assetType) && Number(goal.quantity) > 0) {
-    const rate = getLiveRate(goal.assetType);
-    if (rate > 0) return Number(goal.quantity) * rate;
-  }
-  return Number(goal.currentAmount || 0);
-}
-
-// Sadece kullanıcının eklediği varlık adetleri (karşılık çevirisi olmadan)
-const assetHoldings = computed(() => {
+// Tüm hedeflere eklenen varlıkların ayrı ayrı toplam adetleri (birbirine çevirme yok!)
+const allHoldings = computed(() => {
   const grouped = {};
   for (const g of props.goals) {
-    const key = g.assetType || 'TL';
-    const qty = Number(g.quantity || 0);
-    if (qty <= 0) continue;
-    if (!grouped[key]) {
-      grouped[key] = { assetType: key, quantity: 0 };
+    for (const h of g.holdings || []) {
+      if (!h.quantity || h.quantity <= 0) continue;
+      if (!grouped[h.assetType]) {
+        grouped[h.assetType] = { assetType: h.assetType, quantity: 0 };
+      }
+      grouped[h.assetType].quantity += Number(h.quantity);
     }
-    grouped[key].quantity += qty;
   }
   return Object.values(grouped);
 });
@@ -103,64 +88,51 @@ async function handleRefreshRates() {
   }
 }
 
-function onNewGoalQtyChange() {
-  const rate = getLiveRate(newGoal.value.assetType);
-  if (rate > 0 && Number(newGoal.value.quantity) > 0) {
-    newGoal.value.currentAmount = Math.round(Number(newGoal.value.quantity) * rate * 100) / 100;
-  }
-}
-
 async function createGoal() {
-  const qty = Number(newGoal.value.quantity || 0);
-  const rate = getLiveRate(newGoal.value.assetType);
-  const curAmt = Number(newGoal.value.currentAmount || 0) || (rate > 0 && qty > 0 ? Math.round(qty * rate * 100) / 100 : 0);
-
   await api.createSavings({
     title: newGoal.value.title,
     targetAmount: Number(newGoal.value.targetAmount),
-    currentAmount: curAmt,
-    quantity: isUnitAsset(newGoal.value.assetType) ? qty : curAmt,
-    assetType: newGoal.value.assetType,
-    color: newGoal.value.color,
+    currentAmount: Number(newGoal.value.currentAmount || 0),
+    assetType: 'TL',
+    color: '#10b981',
     targetDate: newGoal.value.targetDate || null
   });
-  newGoal.value = { title: '', targetAmount: '', currentAmount: 0, quantity: 0, assetType: 'Çeyrek Altın', color: '#eab308', targetDate: '' };
+  newGoal.value = { title: '', targetAmount: '', currentAmount: 0, targetDate: '' };
   showNew.value = false;
   emit('refresh');
 }
 
 function openContribute(goal) {
   activeContributeId.value = goal.id;
+  contributeAssetType.value = 'TL';
   contributeQty.value = '';
   contributeTry.value = '';
   contributeNote.value = '';
 }
 
-function onContributeQtyInput(goal) {
-  const rate = getLiveRate(goal.assetType);
-  const qty = Number(contributeQty.value || 0);
-  if (rate > 0 && qty > 0) {
-    contributeTry.value = Math.round(qty * rate * 100) / 100;
-  } else {
-    contributeTry.value = '';
+function recalculateTry() {
+  if (contributeAssetType.value === 'TL') {
+    contributeTry.value = contributeQty.value;
+    return;
   }
+  const rate = getLiveRate(contributeAssetType.value);
+  const qty = Number(contributeQty.value || 0);
+  contributeTry.value = rate > 0 && qty > 0 ? Math.round(qty * rate * 100) / 100 : '';
 }
 
 async function submitContribute(goal) {
-  const unitMode = isUnitAsset(goal.assetType);
-  const qty = unitMode ? Number(contributeQty.value || 0) : null;
-  const amountTry = unitMode
-    ? Number(contributeTry.value || 0)
-    : Number(contributeQty.value || 0);
+  const isTL = contributeAssetType.value === 'TL';
+  const qty = Number(contributeQty.value || 0);
+  const amountTry = isTL ? qty : Number(contributeTry.value || 0);
+  if (amountTry <= 0 || qty <= 0) return;
 
-  if (amountTry <= 0) return;
-
-  const autoNote = unitMode && qty > 0
-    ? `${formatAssetQty(qty, goal.assetType)}${contributeNote.value ? ' · ' + contributeNote.value : ''}`
+  const autoNote = !isTL
+    ? `${formatAssetQty(qty, contributeAssetType.value)}${contributeNote.value ? ' · ' + contributeNote.value : ''}`
     : contributeNote.value;
 
   await api.contributeSavings(goal.id, {
     amount: amountTry,
+    assetType: contributeAssetType.value,
     quantity: qty,
     note: autoNote
   });
@@ -204,7 +176,7 @@ async function removeGoal(id) {
       </div>
     </div>
 
-    <!-- Toplam Birikim & Ayrı Ayrı Aldığım Adetler -->
+    <!-- Toplam Birikim Banner -->
     <div class="bg-gradient-to-r from-sky-600 to-emerald-600 rounded-2xl p-6 text-white space-y-4 shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-4">
@@ -225,10 +197,10 @@ async function removeGoal(id) {
       </div>
 
       <!-- Sadece Eklediğim Adetler -->
-      <div v-if="assetHoldings.length > 0" class="pt-3 border-t border-white/20">
-        <p class="text-[11px] text-sky-100 font-medium mb-2">Eklediğim Birikim Adetleri:</p>
+      <div v-if="allHoldings.length > 0" class="pt-3 border-t border-white/20">
+        <p class="text-[11px] text-sky-100 font-medium mb-2">Eklediğim Birikimler (Ayrı Ayrı):</p>
         <div class="flex flex-wrap gap-2 text-xs">
-          <div v-for="h in assetHoldings" :key="h.assetType" class="bg-white/15 rounded-xl px-3.5 py-2">
+          <div v-for="h in allHoldings" :key="h.assetType" class="bg-white/15 rounded-xl px-3.5 py-2">
             <span class="text-sky-100 block text-[10px]">{{ h.assetType }}</span>
             <strong class="text-sm">{{ formatAssetQty(h.quantity, h.assetType) }}</strong>
           </div>
@@ -236,37 +208,20 @@ async function removeGoal(id) {
       </div>
     </div>
 
-    <form v-if="showNew" @submit.prevent="createGoal" class="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+    <form v-if="showNew" @submit.prevent="createGoal" class="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Varlık / Hedef Adı</label>
-        <input v-model="newGoal.title" type="text" required placeholder="Örn: Çeyrek Altınlarım"
-          class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-      </div>
-      <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Varlık Türü</label>
-        <select v-model="newGoal.assetType" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
-          <option value="Çeyrek Altın">Çeyrek Altın</option>
-          <option value="Gram Altın">Gram Altın</option>
-          <option value="Yarım Altın">Yarım Altın</option>
-          <option value="USD">Dolar (USD)</option>
-          <option value="EUR">Euro (EUR)</option>
-          <option value="TL">TL / Vadeli</option>
-          <option value="Fon">Yatırım Fonu</option>
-        </select>
-      </div>
-      <div v-if="isUnitAsset(newGoal.assetType)">
-        <label class="block text-xs font-medium text-slate-600 mb-1">Başlangıç Adet/Miktar</label>
-        <input v-model="newGoal.quantity" @input="onNewGoalQtyChange" type="number" min="0" step="0.01" placeholder="0"
-          class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-      </div>
-      <div v-else>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Başlangıç Tutar (₺)</label>
-        <input v-model="newGoal.currentAmount" type="number" min="0" step="0.01" placeholder="0"
+        <label class="block text-xs font-medium text-slate-600 mb-1">Hedef Adı</label>
+        <input v-model="newGoal.title" type="text" required placeholder="Örn: Ev Peşinatı"
           class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
       </div>
       <div>
         <label class="block text-xs font-medium text-slate-600 mb-1">Hedef Tutar (₺)</label>
-        <input v-model="newGoal.targetAmount" type="number" min="1" required placeholder="100000"
+        <input v-model="newGoal.targetAmount" type="number" min="1" required placeholder="300000"
+          class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Başlangıç (₺)</label>
+        <input v-model="newGoal.currentAmount" type="number" min="0" placeholder="0"
           class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
       </div>
       <div>
@@ -283,9 +238,6 @@ async function removeGoal(id) {
         <div>
           <div class="flex items-start justify-between gap-2 mb-3">
             <div>
-              <span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 mb-1">
-                {{ g.assetType }}
-              </span>
               <h4 class="text-base font-bold text-slate-900">{{ g.title }}</h4>
               <p v-if="g.targetDate" class="text-xs text-slate-400">Hedef: {{ formatDateTR(g.targetDate) }}</p>
             </div>
@@ -295,38 +247,54 @@ async function removeGoal(id) {
           </div>
 
           <div class="flex items-baseline justify-between text-sm mb-2">
-            <span class="font-bold text-slate-900">
-              {{ formatTRY(g.currentAmount) }}
-              <span v-if="isUnitAsset(g.assetType) && Number(g.quantity) > 0" class="text-xs font-semibold text-sky-600 ml-1">
-                ({{ formatAssetQty(g.quantity, g.assetType) }})
-              </span>
-            </span>
+            <span class="font-bold text-slate-900">{{ formatTRY(g.currentAmount) }}</span>
             <span class="text-xs text-slate-500">/ {{ formatTRY(g.targetAmount) }} (%{{ g.percentage }})</span>
           </div>
-
-          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-3">
             <div class="h-full rounded-full transition-all duration-500"
               :style="{ width: `${Math.min(100, g.percentage)}%`, backgroundColor: g.color }"></div>
+          </div>
+
+          <!-- Bu hedefe eklenen varlık adetleri -->
+          <div v-if="g.holdings && g.holdings.length > 0" class="flex flex-wrap gap-1.5">
+            <span v-for="h in g.holdings" :key="h.assetType"
+              class="inline-flex items-center px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700 text-[11px] font-semibold">
+              {{ formatAssetQty(h.quantity, h.assetType) }}
+            </span>
           </div>
         </div>
 
         <div v-if="activeContributeId === g.id" class="pt-3 border-t border-slate-100 space-y-2">
-          <div v-if="isUnitAsset(g.assetType)" class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[10px] text-slate-500 mb-0.5">Aldığınız ({{ g.assetType }})</label>
-              <input v-model="contributeQty" @input="onContributeQtyInput(g)" type="number" min="0.01" step="0.01" placeholder="Örn: 1"
-                class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm" />
-            </div>
-            <div>
-              <label class="block text-[10px] text-slate-500 mb-0.5">Ödenen TL (₺)</label>
-              <input v-model="contributeTry" type="number" min="0.01" step="0.01" placeholder="Otomatik"
-                class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm" />
-            </div>
+          <div>
+            <label class="block text-[10px] text-slate-500 mb-0.5">Ne Ekliyorsunuz?</label>
+            <select v-model="contributeAssetType" @change="recalculateTry"
+              class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white font-medium">
+              <option value="TL">TL (₺)</option>
+              <option value="Çeyrek Altın">Çeyrek Altın</option>
+              <option value="Gram Altın">Gram Altın</option>
+              <option value="Yarım Altın">Yarım Altın</option>
+              <option value="USD">Dolar (USD)</option>
+              <option value="EUR">Euro (EUR)</option>
+            </select>
           </div>
-          <div v-else>
-            <input v-model="contributeQty" type="number" min="1" step="0.01" placeholder="Eklenecek Tutar (₺)"
+
+          <div v-if="contributeAssetType === 'TL'">
+            <input v-model="contributeQty" @input="recalculateTry" type="number" min="1" step="0.01" placeholder="Tutar (₺)"
               class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm" />
           </div>
+          <div v-else class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-500 mb-0.5">Adet / Miktar</label>
+              <input v-model="contributeQty" @input="recalculateTry" type="number" min="0.01" step="0.01" placeholder="Örn: 1"
+                class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-500 mb-0.5">TL Karşılığı (₺)</label>
+              <input v-model="contributeTry" type="number" min="1" step="0.01" placeholder="Otomatik"
+                class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm" />
+            </div>
+          </div>
+
           <input v-model="contributeNote" type="text" placeholder="Not (opsiyonel)"
             class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm" />
           <div class="flex gap-2">
@@ -340,7 +308,7 @@ async function removeGoal(id) {
         </div>
         <button v-else @click="openContribute(g)"
           class="w-full py-2 rounded-xl border border-sky-200 bg-sky-50/70 hover:bg-sky-100 text-sky-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
-          <Sparkles class="w-3.5 h-3.5" /> {{ isUnitAsset(g.assetType) ? `${g.assetType} Ekle` : 'Birikim Ekle' }}
+          <Sparkles class="w-3.5 h-3.5" /> Birikim Ekle
         </button>
       </div>
     </div>

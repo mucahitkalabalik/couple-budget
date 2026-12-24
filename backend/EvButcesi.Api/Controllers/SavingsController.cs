@@ -30,21 +30,41 @@ public class SavingsController : ControllerBase
         var goals = await _db.SavingsGoals
             .Where(g => g.HouseholdId == user.HouseholdId)
             .OrderByDescending(g => g.CreatedAtUtc)
-            .Select(g => new
-            {
-                g.Id,
-                g.Title,
-                g.TargetAmount,
-                g.CurrentAmount,
-                g.Quantity,
-                g.AssetType,
-                g.Color,
-                g.TargetDate,
-                percentage = g.TargetAmount > 0 ? Math.Round((double)(g.CurrentAmount / g.TargetAmount * 100), 1) : 0
-            })
             .ToListAsync();
 
-        return Ok(goals);
+        var goalIds = goals.Select(g => g.Id).ToList();
+        var savingsTx = await _db.Transactions
+            .Where(t => t.HouseholdId == user.HouseholdId &&
+                        t.Type == TransactionType.Savings &&
+                        t.SavingsGoalId != null &&
+                        goalIds.Contains(t.SavingsGoalId.Value) &&
+                        t.AssetType != null &&
+                        t.AssetQuantity != null &&
+                        t.AssetQuantity > 0)
+            .ToListAsync();
+
+        var result = goals.Select(g => new
+        {
+            g.Id,
+            g.Title,
+            g.TargetAmount,
+            g.CurrentAmount,
+            g.AssetType,
+            g.Color,
+            g.TargetDate,
+            percentage = g.TargetAmount > 0 ? Math.Round((double)(g.CurrentAmount / g.TargetAmount * 100), 1) : 0,
+            holdings = savingsTx
+                .Where(t => t.SavingsGoalId == g.Id)
+                .GroupBy(t => t.AssetType!)
+                .Select(grp => new
+                {
+                    assetType = grp.Key,
+                    quantity = grp.Sum(x => x.AssetQuantity ?? 0m)
+                })
+                .ToList()
+        });
+
+        return Ok(result);
     }
 
     [HttpPost]
@@ -86,11 +106,10 @@ public class SavingsController : ControllerBase
         if (savingsCategory is null)
             return BadRequest(new { message = "Birikim kategorisi bulunamadı." });
 
+        var assetType = string.IsNullOrWhiteSpace(request.AssetType) ? "TL" : request.AssetType.Trim();
+        var assetQty = request.Quantity is > 0 ? request.Quantity.Value : request.Amount;
+
         goal.CurrentAmount += request.Amount;
-        if (request.Quantity.HasValue && request.Quantity.Value > 0)
-            goal.Quantity += request.Quantity.Value;
-        else if (goal.AssetType == "TL" || goal.AssetType == "Fon")
-            goal.Quantity += request.Amount;
 
         var tx = new FinancialTransaction
         {
@@ -100,8 +119,10 @@ public class SavingsController : ControllerBase
             SavingsGoalId = goal.Id,
             Type = TransactionType.Savings,
             Scope = TransactionScope.Shared,
-            Title = string.IsNullOrWhiteSpace(request.Note) ? $"{goal.Title} Birikimi" : request.Note.Trim(),
+            Title = string.IsNullOrWhiteSpace(request.Note) ? $"{goal.Title} ({assetType})" : request.Note.Trim(),
             Amount = request.Amount,
+            AssetType = assetType,
+            AssetQuantity = assetQty,
             TransactionDate = (request.Date ?? DateTime.Today).Date,
             PaymentMethod = "Havale/EFT"
         };

@@ -59,6 +59,7 @@ public record CreateSavingsGoalRequest(
 
 public record AddSavingsContributionRequest(
     [Range(0.01, 100000000)] decimal Amount,
+    [MaxLength(40)] string? AssetType,
     decimal? Quantity,
     [MaxLength(160)] string? Note,
     DateTime? Date

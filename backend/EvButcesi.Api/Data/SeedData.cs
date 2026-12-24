@@ -24,6 +24,10 @@ public static class SeedData
                 ALTER TABLE Transactions ADD InstallmentTotal int NOT NULL DEFAULT 1;
             IF COL_LENGTH('SavingsGoals', 'Quantity') IS NULL
                 ALTER TABLE SavingsGoals ADD Quantity decimal(18,4) NOT NULL DEFAULT 0;
+            IF COL_LENGTH('Transactions', 'AssetType') IS NULL
+                ALTER TABLE Transactions ADD AssetType nvarchar(40) NULL;
+            IF COL_LENGTH('Transactions', 'AssetQuantity') IS NULL
+                ALTER TABLE Transactions ADD AssetQuantity decimal(18,4) NULL;
             IF OBJECT_ID('ShoppingItems', 'U') IS NULL
             CREATE TABLE ShoppingItems (
                 Id int IDENTITY(1,1) NOT NULL PRIMARY KEY,

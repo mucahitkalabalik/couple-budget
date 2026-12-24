@@ -144,6 +144,12 @@ public class FinancialTransaction
     public int InstallmentIndex { get; set; } = 1;
     public int InstallmentTotal { get; set; } = 1;
 
+    [MaxLength(40)]
+    public string? AssetType { get; set; }
+
+    [Column(TypeName = "decimal(18,4)")]
+    public decimal? AssetQuantity { get; set; }
+
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
