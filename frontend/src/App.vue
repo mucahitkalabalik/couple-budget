@@ -14,7 +14,9 @@ import {
   Moon,
   Sun,
   TrendingUp,
-  ShoppingBag
+  ShoppingBag,
+  Menu,
+  X
 } from 'lucide-vue-next';
 import { api } from './utils/api';
 import { MONTH_NAMES_TR } from './utils/format';
@@ -33,7 +35,13 @@ const session = ref(null);
 
 const activeTab = ref('dashboard');
 const showAddModal = ref(false);
+const mobileMenuOpen = ref(false);
 const isDark = ref(localStorage.getItem('evbutcesi_theme') === 'dark');
+
+function selectTab(tabId) {
+  activeTab.value = tabId;
+  mobileMenuOpen.value = false;
+}
 
 function applyTheme(dark) {
   document.documentElement.classList.toggle('dark', dark);
@@ -188,24 +196,30 @@ const tabs = [
           </button>
 
           <button @click="toggleTheme" :title="isDark ? 'Açık Tema' : 'Koyu Tema'"
-            class="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-amber-500 hover:bg-slate-100 cursor-pointer">
+            class="hidden md:inline-flex p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-amber-500 hover:bg-slate-100 cursor-pointer">
             <Sun v-if="isDark" class="w-4 h-4 text-amber-400" />
             <Moon v-else class="w-4 h-4" />
           </button>
 
           <button @click="handleLogout" title="Çıkış Yap"
-            class="p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer">
+            class="hidden md:inline-flex p-2 rounded-xl border border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer">
             <LogOut class="w-4 h-4" />
+          </button>
+
+          <!-- Mobil Hamburger Butonu -->
+          <button @click="mobileMenuOpen = true" aria-label="Menüyü Aç"
+            class="md:hidden p-2 rounded-xl border border-slate-200 text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer transition active:scale-95">
+            <Menu class="w-5 h-5" />
           </button>
         </div>
       </div>
 
-      <!-- Sekmeler -->
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto">
+      <!-- Masaüstü Sekmeler -->
+      <div class="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 gap-1 overflow-x-auto">
         <button
           v-for="tab in tabs"
           :key="tab.id"
-          @click="activeTab = tab.id"
+          @click="selectTab(tab.id)"
           :class="activeTab === tab.id
             ? 'border-emerald-600 text-emerald-700 bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:bg-emerald-500/15'
             : 'border-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
@@ -216,6 +230,61 @@ const tabs = [
         </button>
       </div>
     </header>
+
+    <!-- Tam Ekran Animasyonlu Mobil Menü -->
+    <Transition name="mobile-menu">
+      <div v-if="mobileMenuOpen"
+        class="fixed inset-0 z-50 md:hidden bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl flex flex-col justify-between p-6 overflow-y-auto">
+        <div>
+          <div class="flex items-center justify-between mb-8">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                <Wallet class="w-5 h-5" />
+              </div>
+              <div>
+                <h2 class="text-base font-bold text-slate-900">{{ session.household.name }}</h2>
+                <p class="text-xs text-slate-500">
+                  <strong :style="{ color: session.user.avatarColor }">{{ session.user.displayName }}</strong>
+                </p>
+              </div>
+            </div>
+            <button @click="mobileMenuOpen = false" aria-label="Menüyü Kapat"
+              class="p-2.5 rounded-2xl bg-slate-100 text-slate-700 dark:text-slate-200 hover:rotate-90 transition-transform duration-300 cursor-pointer">
+              <X class="w-5 h-5" />
+            </button>
+          </div>
+
+          <nav class="space-y-2.5">
+            <button
+              v-for="(tab, idx) in tabs"
+              :key="tab.id"
+              @click="selectTab(tab.id)"
+              :style="{ animationDelay: `${idx * 45}ms` }"
+              :class="activeTab === tab.id
+                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
+                : 'bg-slate-100/80 dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-200/70'"
+              class="mobile-menu-item w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl text-sm font-semibold transition active:scale-[0.98] cursor-pointer"
+            >
+              <component :is="tab.icon" class="w-5 h-5 shrink-0" />
+              <span>{{ tab.label }}</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="pt-6 mt-6 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-3">
+          <button @click="toggleTheme"
+            class="flex items-center justify-center gap-2 py-3 rounded-2xl border border-slate-200 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+            <Sun v-if="isDark" class="w-4 h-4 text-amber-400" />
+            <Moon v-else class="w-4 h-4" />
+            {{ isDark ? 'Açık Tema' : 'Koyu Tema' }}
+          </button>
+          <button @click="mobileMenuOpen = false; handleLogout()"
+            class="flex items-center justify-center gap-2 py-3 rounded-2xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-semibold cursor-pointer">
+            <LogOut class="w-4 h-4" /> Çıkış Yap
+          </button>
+        </div>
+      </div>
+    </Transition>
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 relative z-10">
       <DashboardView
