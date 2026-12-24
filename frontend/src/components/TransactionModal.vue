@@ -1,7 +1,8 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { X } from 'lucide-vue-next';
+import { X, Mic, MicOff } from 'lucide-vue-next';
 import { api } from '../utils/api';
+import { parseTurkishVoiceCommand } from '../utils/voiceParser';
 import CurrencyInput from './CurrencyInput.vue';
 
 const props = defineProps({
@@ -14,6 +15,48 @@ const emit = defineEmits(['close', 'saved']);
 
 const saving = ref(false);
 const error = ref('');
+const listening = ref(false);
+const voiceTranscript = ref('');
+const speechSupported = typeof window !== 'undefined' && ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
+
+function startVoiceInput() {
+  if (!speechSupported) {
+    error.value = 'Tarayıcınız sesle girişi desteklemiyor (Chrome / Safari önerilir).';
+    return;
+  }
+  if (listening.value) return;
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const recognition = new SpeechRec();
+  recognition.lang = 'tr-TR';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  listening.value = true;
+  error.value = '';
+  voiceTranscript.value = '';
+
+  recognition.onresult = (event) => {
+    const text = event.results?.[0]?.[0]?.transcript || '';
+    voiceTranscript.value = text;
+    const parsed = parseTurkishVoiceCommand(text, props.categories);
+    form.value.type = parsed.type;
+    if (parsed.categoryId) form.value.categoryId = parsed.categoryId;
+    if (parsed.amount) form.value.amount = parsed.amount;
+    if (parsed.title) form.value.title = parsed.title;
+  };
+
+  recognition.onerror = () => {
+    error.value = 'Ses algılanamadı, lütfen tekrar deneyin.';
+    listening.value = false;
+  };
+
+  recognition.onend = () => {
+    listening.value = false;
+  };
+
+  recognition.start();
+}
 
 const todayStr = new Date().toISOString().slice(0, 10);
 
@@ -81,12 +124,28 @@ async function submit() {
     <div class="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden">
       <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
         <h3 class="text-base font-bold text-slate-900">Yeni İşlem Ekle</h3>
-        <button @click="$emit('close')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
-          <X class="w-5 h-5" />
-        </button>
+        <div class="flex items-center gap-2">
+          <button
+            v-if="speechSupported"
+            type="button"
+            @click="startVoiceInput"
+            :class="listening ? 'bg-rose-600 text-white animate-pulse' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer"
+          >
+            <MicOff v-if="listening" class="w-3.5 h-3.5" />
+            <Mic v-else class="w-3.5 h-3.5" />
+            {{ listening ? 'Dinleniyor...' : 'Sesle Ekle' }}
+          </button>
+          <button @click="$emit('close')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <X class="w-5 h-5" />
+          </button>
+        </div>
       </div>
 
       <form @submit.prevent="submit" class="p-6 space-y-4">
+        <div v-if="voiceTranscript" class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs">
+          Algılanan ses: <strong>"{{ voiceTranscript }}"</strong>
+        </div>
         <div v-if="error" class="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs">{{ error }}</div>
 
         <div class="grid grid-cols-4 gap-2">

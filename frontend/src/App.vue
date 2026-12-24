@@ -18,7 +18,8 @@ import {
   Menu,
   X,
   Lightbulb,
-  Calendar
+  Calendar,
+  SlidersHorizontal
 } from 'lucide-vue-next';
 import { api } from './utils/api';
 import { MONTH_NAMES_TR } from './utils/format';
@@ -32,6 +33,7 @@ import AnnualView from './components/AnnualView.vue';
 import ShoppingView from './components/ShoppingView.vue';
 import InsightsView from './components/InsightsView.vue';
 import CalendarView from './components/CalendarView.vue';
+import SimulatorView from './components/SimulatorView.vue';
 import TransactionModal from './components/TransactionModal.vue';
 
 const authLoading = ref(true);
@@ -151,6 +153,7 @@ const tabs = [
   { id: 'calendar', label: 'Takvim', icon: Calendar },
   { id: 'shopping', label: 'Alınacaklar', icon: ShoppingBag },
   { id: 'insights', label: 'Öneriler', icon: Lightbulb },
+  { id: 'simulator', label: 'Simülatör', icon: SlidersHorizontal },
   { id: 'annual', label: 'Yıllık Özet', icon: TrendingUp },
   { id: 'household', label: 'Hane & Ayarlar', icon: Settings }
 ];
@@ -345,6 +348,11 @@ const tabs = [
       />
       <InsightsView
         v-else-if="activeTab === 'insights'"
+      />
+      <SimulatorView
+        v-else-if="activeTab === 'simulator'"
+        :dashboardData="dashboardData"
+        :goals="savingsGoals"
       />
       <AnnualView
         v-else-if="activeTab === 'annual'"
