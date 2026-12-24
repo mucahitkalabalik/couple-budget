@@ -290,4 +290,6 @@ C:\Users\PC\Documents\eco-test-dashboard\gelir-gider-app\backend\EvButcesi.Api\o
 C:\Users\PC\Documents\eco-test-dashboard\gelir-gider-app\backend\EvButcesi.Api\obj\Debug\net10.0\compressed\6yb1llbwra-{0}-0c6wrhxpiq-0c6wrhxpiq.gz
 C:\Users\PC\Documents\eco-test-dashboard\gelir-gider-app\backend\EvButcesi.Api\obj\Debug\net10.0\compressed\zydadbrsze-{0}-mvcbk082cx-mvcbk082cx.gz
 C:\Users\PC\Documents\eco-test-dashboard\gelir-gider-app\backend\EvButcesi.Api\obj\Debug\net10.0\compressed\56braoeryl-{0}-bfltnqlqvi-bfltnqlqvi.gz
-C:\Users\PC\Documents\eco-test-dashboard\gelir-gider-app\backend\EvButcesi.Api\obj\Debug\net10.0\compressed\s4pc4on0kk-{0}-rl189vaxj1-rl189vaxj1.gz
+C:\Users\PC\Documents\eco-test-dashboard\gelir-gider-app\backend\EvButcesi.Api\obj\Debug\net10.0\compressed\ejwixd4q4t-{0}-5l06i8ihpz-5l06i8ihpz.gz
+C:\Users\PC\Documents\eco-test-dashboard\gelir-gider-app\backend\EvButcesi.Api\obj\Debug\net10.0\compressed\75w62ov41y-{0}-skhnrk15cy-skhnrk15cy.gz
+C:\Users\PC\Documents\eco-test-dashboard\gelir-gider-app\backend\EvButcesi.Api\obj\Debug\net10.0\compressed\s4pc4on0kk-{0}-q9kpl8qc5n-q9kpl8qc5n.gz

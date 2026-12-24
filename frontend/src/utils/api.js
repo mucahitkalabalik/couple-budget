@@ -29,6 +29,7 @@ export const api = {
   register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
   updateProfile: (payload) => request('/api/auth/profile', { method: 'PUT', body: JSON.stringify(payload) }),
+  resetData: () => request('/api/auth/reset-data', { method: 'POST' }),
 
   getDashboard: (params) => {
     const qs = new URLSearchParams(params).toString();

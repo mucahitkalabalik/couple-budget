@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue';
-import { Copy, Check, Plus, Trash2, Users } from 'lucide-vue-next';
+import { Copy, Check, Plus, Trash2, Users, RotateCcw } from 'lucide-vue-next';
 import { api } from '../utils/api';
 
 const props = defineProps({
@@ -20,7 +20,20 @@ const profileForm = ref({
 
 const copied = ref(false);
 const savingProfile = ref(false);
+const resetting = ref(false);
 const newCat = ref({ name: '', type: 2, color: '#f97316' });
+
+async function handleResetData() {
+  if (!confirm('Tüm gelir, harcama, sabit masraf, birikim ve alınacaklar verileriniz kalıcı olarak silinecek. Emin misiniz?')) return;
+  resetting.value = true;
+  try {
+    const res = await api.resetData();
+    alert(res.message);
+    emit('refresh');
+  } finally {
+    resetting.value = false;
+  }
+}
 
 function copyInvite() {
   navigator.clipboard.writeText(props.household.inviteCode);
@@ -124,6 +137,17 @@ async function removeCategory(id) {
           {{ savingProfile ? 'Kaydediliyor...' : 'Ayarları Kaydet' }}
         </button>
       </form>
+
+      <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-bold text-rose-600">Veri Sıfırlama</p>
+          <p class="text-[11px] text-slate-500">Tüm gelir, harcama, fatura, birikim ve alınacaklar kayıtlarını siler.</p>
+        </div>
+        <button @click="handleResetData" :disabled="resetting" type="button"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-60 cursor-pointer">
+          <RotateCcw class="w-3.5 h-3.5" /> {{ resetting ? 'Sıfırlanıyor...' : 'Tüm Verileri Sıfırla' }}
+        </button>
+      </div>
     </div>
 
     <!-- Kategoriler -->

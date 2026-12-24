@@ -188,4 +188,20 @@ public class AuthController : ControllerBase
 
         return await Me();
     }
+
+    [Authorize]
+    [HttpPost("reset-data")]
+    public async Task<IActionResult> ResetData()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return Unauthorized();
+
+        var hid = user.HouseholdId;
+        await _db.Transactions.Where(t => t.HouseholdId == hid).ExecuteDeleteAsync();
+        await _db.ShoppingItems.Where(s => s.HouseholdId == hid).ExecuteDeleteAsync();
+        await _db.RecurringBills.Where(b => b.HouseholdId == hid).ExecuteDeleteAsync();
+        await _db.SavingsGoals.Where(g => g.HouseholdId == hid).ExecuteDeleteAsync();
+
+        return Ok(new { message = "Tüm finansal verileriniz sıfırlandı." });
+    }
 }
