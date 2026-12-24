@@ -34,13 +34,13 @@ public class SavingsController : ControllerBase
 
         var goalIds = goals.Select(g => g.Id).ToList();
         var savingsTx = await _db.Transactions
+            .Include(t => t.User)
             .Where(t => t.HouseholdId == user.HouseholdId &&
                         t.Type == TransactionType.Savings &&
                         t.SavingsGoalId != null &&
-                        goalIds.Contains(t.SavingsGoalId.Value) &&
-                        t.AssetType != null &&
-                        t.AssetQuantity != null &&
-                        t.AssetQuantity > 0)
+                        goalIds.Contains(t.SavingsGoalId.Value))
+            .OrderByDescending(t => t.TransactionDate)
+            .ThenByDescending(t => t.Id)
             .ToListAsync();
 
         var result = goals.Select(g => new
@@ -54,12 +54,25 @@ public class SavingsController : ControllerBase
             g.TargetDate,
             percentage = g.TargetAmount > 0 ? Math.Round((double)(g.CurrentAmount / g.TargetAmount * 100), 1) : 0,
             holdings = savingsTx
-                .Where(t => t.SavingsGoalId == g.Id)
+                .Where(t => t.SavingsGoalId == g.Id && t.AssetType != null && t.AssetQuantity != null && t.AssetQuantity > 0)
                 .GroupBy(t => t.AssetType!)
                 .Select(grp => new
                 {
                     assetType = grp.Key,
                     quantity = grp.Sum(x => x.AssetQuantity ?? 0m)
+                })
+                .ToList(),
+            contributions = savingsTx
+                .Where(t => t.SavingsGoalId == g.Id)
+                .Select(t => new
+                {
+                    t.Id,
+                    t.Title,
+                    t.Amount,
+                    assetType = t.AssetType ?? "TL",
+                    assetQuantity = t.AssetQuantity ?? t.Amount,
+                    t.TransactionDate,
+                    ownerName = t.User != null ? t.User.DisplayName : ""
                 })
                 .ToList()
         });
@@ -131,6 +144,40 @@ public class SavingsController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok(new { goal.Id, goal.CurrentAmount, message = "Birikim eklendi." });
+    }
+
+    [HttpPut("contributions/{txId:int}")]
+    public async Task<IActionResult> UpdateContribution(int txId, [FromBody] UpdateSavingsContributionRequest request)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user is null) return Unauthorized();
+
+        var tx = await _db.Transactions.FirstOrDefaultAsync(t =>
+            t.Id == txId && t.HouseholdId == user.HouseholdId && t.Type == TransactionType.Savings);
+        if (tx is null) return NotFound(new { message = "Birikim kaydı bulunamadı." });
+
+        if (tx.SavingsGoalId.HasValue)
+        {
+            var goal = await _db.SavingsGoals.FirstOrDefaultAsync(g => g.Id == tx.SavingsGoalId.Value && g.HouseholdId == user.HouseholdId);
+            if (goal is not null)
+            {
+                goal.CurrentAmount = Math.Max(0, goal.CurrentAmount - tx.Amount + request.Amount);
+            }
+        }
+
+        var assetType = string.IsNullOrWhiteSpace(request.AssetType) ? (tx.AssetType ?? "TL") : request.AssetType.Trim();
+        var assetQty = request.Quantity is > 0 ? request.Quantity.Value : request.Amount;
+
+        tx.Amount = request.Amount;
+        tx.AssetType = assetType;
+        tx.AssetQuantity = assetQty;
+        if (!string.IsNullOrWhiteSpace(request.Note))
+            tx.Title = request.Note.Trim();
+        if (request.Date.HasValue)
+            tx.TransactionDate = request.Date.Value.Date;
+
+        await _db.SaveChangesAsync();
+        return Ok(new { message = "Birikim kaydı güncellendi." });
     }
 
     [HttpDelete("{id:int}")]

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { PiggyBank, Plus, Trash2, Sparkles, RefreshCw, Coins } from 'lucide-vue-next';
+import { PiggyBank, Plus, Trash2, Sparkles, RefreshCw, Coins, Pencil, Check, X } from 'lucide-vue-next';
 import { api } from '../utils/api';
 import { formatTRY, formatDateTR } from '../utils/format';
 
@@ -78,6 +78,65 @@ const allHoldings = computed(() => {
 
 const totalSaved = computed(() => props.goals.reduce((sum, g) => sum + Number(g.currentAmount || 0), 0));
 const totalTarget = computed(() => props.goals.reduce((sum, g) => sum + Number(g.targetAmount || 0), 0));
+
+const allContributions = computed(() => {
+  const rows = [];
+  for (const g of props.goals) {
+    for (const c of g.contributions || []) {
+      rows.push({ ...c, goalTitle: g.title });
+    }
+  }
+  return rows.sort((a, b) => new Date(b.transactionDate) - new Date(a.transactionDate) || b.id - a.id);
+});
+
+const editingTxId = ref(null);
+const editForm = ref({ assetType: 'TL', quantity: '', amount: '', note: '', date: '' });
+
+function startEditContribution(c) {
+  editingTxId.value = c.id;
+  editForm.value = {
+    assetType: c.assetType || 'TL',
+    quantity: c.assetQuantity || c.amount,
+    amount: c.amount,
+    note: c.title,
+    date: (c.transactionDate || '').slice(0, 10)
+  };
+}
+
+function recalcEditTry() {
+  if (editForm.value.assetType === 'TL') {
+    editForm.value.amount = editForm.value.quantity;
+    return;
+  }
+  const rate = getLiveRate(editForm.value.assetType);
+  const qty = Number(editForm.value.quantity || 0);
+  if (rate > 0 && qty > 0) {
+    editForm.value.amount = Math.round(qty * rate * 100) / 100;
+  }
+}
+
+async function saveEditContribution(txId) {
+  const isTL = editForm.value.assetType === 'TL';
+  const qty = Number(editForm.value.quantity || 0);
+  const amt = isTL ? qty : Number(editForm.value.amount || 0);
+  if (amt <= 0 || qty <= 0) return;
+
+  await api.updateSavingsContribution(txId, {
+    amount: amt,
+    assetType: editForm.value.assetType,
+    quantity: qty,
+    note: editForm.value.note,
+    date: editForm.value.date || null
+  });
+  editingTxId.value = null;
+  emit('refresh');
+}
+
+async function removeContribution(txId) {
+  if (!confirm('Bu birikim eklemesini silmek istiyor musunuz?')) return;
+  await api.deleteTransaction(txId);
+  emit('refresh');
+}
 
 async function handleRefreshRates() {
   refreshing.value = true;
@@ -310,6 +369,85 @@ async function removeGoal(id) {
           class="w-full py-2 rounded-xl border border-sky-200 bg-sky-50/70 hover:bg-sky-100 text-sky-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
           <Sparkles class="w-3.5 h-3.5" /> Birikim Ekle
         </button>
+      </div>
+    </div>
+
+    <!-- Önceki Birikim Eklemelerim -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Önceki Birikim Eklemelerim ({{ allContributions.length }})</h3>
+          <p class="text-xs text-slate-500">Eklediğiniz tüm birikim kayıtlarını buradan düzenleyebilir veya silebilirsiniz.</p>
+        </div>
+      </div>
+
+      <div v-if="allContributions.length === 0" class="py-10 text-center text-sm text-slate-400">
+        Henüz eklenmiş bir birikim kaydı yok.
+      </div>
+      <div v-else class="divide-y divide-slate-100">
+        <div v-for="c in allContributions" :key="c.id" class="px-5 py-3.5">
+          <div v-if="editingTxId === c.id" class="grid grid-cols-1 sm:grid-cols-6 gap-2 items-end">
+            <div>
+              <label class="block text-[10px] text-slate-500 mb-0.5">Varlık</label>
+              <select v-model="editForm.assetType" @change="recalcEditTry" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-white">
+                <option value="TL">TL (₺)</option>
+                <option value="Çeyrek Altın">Çeyrek Altın</option>
+                <option value="Gram Altın">Gram Altın</option>
+                <option value="Yarım Altın">Yarım Altın</option>
+                <option value="USD">Dolar (USD)</option>
+                <option value="EUR">Euro (EUR)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-500 mb-0.5">Adet / Miktar</label>
+              <input v-model="editForm.quantity" @input="recalcEditTry" type="number" min="0.01" step="0.01" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs" />
+            </div>
+            <div v-if="editForm.assetType !== 'TL'">
+              <label class="block text-[10px] text-slate-500 mb-0.5">TL Karşılığı (₺)</label>
+              <input v-model="editForm.amount" type="number" min="1" step="0.01" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-500 mb-0.5">Açıklama</label>
+              <input v-model="editForm.note" type="text" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-500 mb-0.5">Tarih</label>
+              <input v-model="editForm.date" type="date" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs" />
+            </div>
+            <div class="flex gap-1.5">
+              <button @click="saveEditContribution(c.id)" class="flex-1 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer">
+                <Check class="w-3.5 h-3.5" /> Kaydet
+              </button>
+              <button @click="editingTxId = null" class="p-1.5 rounded-lg bg-slate-100 text-slate-600 cursor-pointer">
+                <X class="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div v-else class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 text-[11px] font-semibold">
+                  {{ formatAssetQty(c.assetQuantity, c.assetType) }}
+                </span>
+                <span class="text-sm font-semibold text-slate-900 truncate">{{ c.title }}</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Hedef: <strong>{{ c.goalTitle }}</strong> · {{ formatDateTR(c.transactionDate) }} · {{ c.ownerName }}
+              </p>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-bold text-slate-800">{{ formatTRY(c.amount) }}</span>
+              <button @click="startEditContribution(c)" title="Düzenle" class="p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50 cursor-pointer">
+                <Pencil class="w-4 h-4" />
+              </button>
+              <button @click="removeContribution(c.id)" title="Sil" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer">
+                <Trash2 class="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

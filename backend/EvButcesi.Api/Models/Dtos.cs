@@ -65,6 +65,14 @@ public record AddSavingsContributionRequest(
     DateTime? Date
 );
 
+public record UpdateSavingsContributionRequest(
+    [Range(0.01, 100000000)] decimal Amount,
+    [MaxLength(40)] string? AssetType,
+    decimal? Quantity,
+    [MaxLength(160)] string? Note,
+    DateTime? Date
+);
+
 public record CreateRecurringBillRequest(
     [Required, MaxLength(120)] string Title,
     [Required] int CategoryId,

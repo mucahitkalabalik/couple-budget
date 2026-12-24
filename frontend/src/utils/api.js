@@ -60,6 +60,7 @@ export const api = {
   getSavings: () => request('/api/savings'),
   createSavings: (payload) => request('/api/savings', { method: 'POST', body: JSON.stringify(payload) }),
   contributeSavings: (id, payload) => request(`/api/savings/${id}/contribute`, { method: 'POST', body: JSON.stringify(payload) }),
+  updateSavingsContribution: (txId, payload) => request(`/api/savings/contributions/${txId}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteSavings: (id) => request(`/api/savings/${id}`, { method: 'DELETE' }),
 
   getBills: () => request('/api/bills'),
