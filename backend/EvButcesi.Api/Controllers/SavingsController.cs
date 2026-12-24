@@ -36,6 +36,7 @@ public class SavingsController : ControllerBase
                 g.Title,
                 g.TargetAmount,
                 g.CurrentAmount,
+                g.Quantity,
                 g.AssetType,
                 g.Color,
                 g.TargetDate,
@@ -58,6 +59,7 @@ public class SavingsController : ControllerBase
             Title = request.Title.Trim(),
             TargetAmount = request.TargetAmount,
             CurrentAmount = request.CurrentAmount,
+            Quantity = request.Quantity,
             AssetType = request.AssetType,
             Color = request.Color,
             TargetDate = request.TargetDate
@@ -85,6 +87,10 @@ public class SavingsController : ControllerBase
             return BadRequest(new { message = "Birikim kategorisi bulunamadı." });
 
         goal.CurrentAmount += request.Amount;
+        if (request.Quantity.HasValue && request.Quantity.Value > 0)
+            goal.Quantity += request.Quantity.Value;
+        else if (goal.AssetType == "TL" || goal.AssetType == "Fon")
+            goal.Quantity += request.Amount;
 
         var tx = new FinancialTransaction
         {

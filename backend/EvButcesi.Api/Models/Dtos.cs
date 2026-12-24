@@ -51,6 +51,7 @@ public record CreateSavingsGoalRequest(
     [Required, MaxLength(120)] string Title,
     [Range(1, 1000000000)] decimal TargetAmount,
     decimal CurrentAmount = 0,
+    decimal Quantity = 0,
     [MaxLength(40)] string AssetType = "TL",
     [MaxLength(20)] string Color = "#10b981",
     DateTime? TargetDate = null
@@ -58,6 +59,7 @@ public record CreateSavingsGoalRequest(
 
 public record AddSavingsContributionRequest(
     [Range(0.01, 100000000)] decimal Amount,
+    decimal? Quantity,
     [MaxLength(160)] string? Note,
     DateTime? Date
 );

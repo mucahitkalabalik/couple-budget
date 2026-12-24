@@ -94,8 +94,11 @@ public class SavingsGoal
     [Column(TypeName = "decimal(18,2)")]
     public decimal CurrentAmount { get; set; }
 
+    [Column(TypeName = "decimal(18,4)")]
+    public decimal Quantity { get; set; }
+
     [MaxLength(40)]
-    public string AssetType { get; set; } = "TL"; // TL, Altın, Döviz, Fon
+    public string AssetType { get; set; } = "TL"; // TL, Gram Altın, Çeyrek Altın, Yarım Altın, USD, EUR, Fon
 
     [MaxLength(20)]
     public string Color { get; set; } = "#10b981";
