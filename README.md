@@ -88,19 +88,5 @@ Geliştirme arayüzü `http://localhost:5174` adresinde açılır ve `/api` iste
 
 ---
 
-## Canlı Ortam & Otomatik Dağıtım (MonsterASP.NET)
-
-`main` dalına her push yapıldığında [.github/workflows/deploy-monsterasp.yml](.github/workflows/deploy-monsterasp.yml) iş akışı otomatik olarak Vue arayüzünü derler, ASP.NET Core uygulamasını publish eder ve FTPS üzerinden sunucuya yükler.
-
-### Gerekli GitHub Secrets
-- `MONSTERASP_FTP_SERVER`
-- `MONSTERASP_FTP_USERNAME`
-- `MONSTERASP_FTP_PASSWORD`
-
-### Sunucu Yapılandırması
-Güvenlik nedeniyle `appsettings.Production.json` dosyası repoya dahil edilmez. Sunucudaki `appsettings.Production.json` dosyasında kendi veritabanı bağlantı cümleniz (`ConnectionStrings:DefaultConnection`) ve isteğe bağlı `Gemini:ApiKey` bilginiz bulunmalıdır; CI/CD işlemi bu dosyayı sunucuda korur.
-
----
-
 ## Lisans
 Kişisel / aile içi kullanım için geliştirilmiştir.
