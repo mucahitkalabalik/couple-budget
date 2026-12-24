@@ -16,7 +16,8 @@ import {
   TrendingUp,
   ShoppingBag,
   Menu,
-  X
+  X,
+  Lightbulb
 } from 'lucide-vue-next';
 import { api } from './utils/api';
 import { MONTH_NAMES_TR } from './utils/format';
@@ -28,6 +29,7 @@ import BillsView from './components/BillsView.vue';
 import HouseholdView from './components/HouseholdView.vue';
 import AnnualView from './components/AnnualView.vue';
 import ShoppingView from './components/ShoppingView.vue';
+import InsightsView from './components/InsightsView.vue';
 import TransactionModal from './components/TransactionModal.vue';
 
 const authLoading = ref(true);
@@ -142,6 +144,7 @@ const tabs = [
   { id: 'savings', label: 'Birikimler', icon: PiggyBank },
   { id: 'bills', label: 'Sabit Masraflar', icon: Receipt },
   { id: 'shopping', label: 'Alınacaklar', icon: ShoppingBag },
+  { id: 'insights', label: 'Öneriler', icon: Lightbulb },
   { id: 'annual', label: 'Yıllık Özet', icon: TrendingUp },
   { id: 'household', label: 'Hane & Ayarlar', icon: Settings }
 ];
@@ -322,6 +325,9 @@ const tabs = [
         :items="shoppingItems"
         :categories="categories"
         @refresh="loadAll"
+      />
+      <InsightsView
+        v-else-if="activeTab === 'insights'"
       />
       <AnnualView
         v-else-if="activeTab === 'annual'"

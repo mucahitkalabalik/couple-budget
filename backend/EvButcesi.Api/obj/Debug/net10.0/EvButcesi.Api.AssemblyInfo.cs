@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("EvButcesi.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8ffd35c8294fb2b030c535d06ebdf05b5ef7b504")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+19904d272b9f8f9039f13ef715e391fb716cc033")]
 [assembly: System.Reflection.AssemblyProductAttribute("EvButcesi.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("EvButcesi.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

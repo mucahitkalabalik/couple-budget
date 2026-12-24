@@ -70,6 +70,7 @@ export const api = {
   deleteBill: (id) => request(`/api/bills/${id}`, { method: 'DELETE' }),
 
   getRates: (refresh = false) => request(`/api/rates?refresh=${refresh}`),
+  getInsights: () => request('/api/insights'),
 
   getShopping: () => request('/api/shopping'),
   createShopping: (payload) => request('/api/shopping', { method: 'POST', body: JSON.stringify(payload) }),
