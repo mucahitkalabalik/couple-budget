@@ -1,6 +1,7 @@
 <script setup>
-import { ref } from 'vue';
-import { Wallet, Users, LogIn, UserPlus } from 'lucide-vue-next';
+import { ref, onMounted } from 'vue';
+import { Wallet, Users, LogIn, UserPlus, Smartphone } from 'lucide-vue-next';
+import QRCode from 'qrcode';
 import { api } from '../utils/api';
 
 const emit = defineEmits(['authenticated']);
@@ -8,6 +9,21 @@ const emit = defineEmits(['authenticated']);
 const mode = ref('login');
 const loading = ref(false);
 const error = ref('');
+const qrDataUrl = ref('');
+const appUrl = ref('');
+
+onMounted(async () => {
+  appUrl.value = window.location.origin;
+  try {
+    qrDataUrl.value = await QRCode.toDataURL(appUrl.value, {
+      width: 140,
+      margin: 1,
+      color: { dark: '#0f172a', light: '#ffffff' }
+    });
+  } catch {
+    qrDataUrl.value = '';
+  }
+});
 
 const loginForm = ref({ email: '', password: '' });
 const regForm = ref({
@@ -150,6 +166,17 @@ async function handleRegister() {
           {{ loading ? 'Hesap oluşturuluyor...' : 'Hesap Oluştur' }}
         </button>
       </form>
+
+      <div v-if="qrDataUrl" class="mt-6 pt-5 border-t border-slate-100 flex items-center gap-4">
+        <img :src="qrDataUrl" alt="Mobil Giriş QR Kodu" class="w-24 h-24 rounded-xl border border-slate-200 p-1 bg-white shrink-0" />
+        <div class="text-xs text-slate-500 space-y-1">
+          <p class="font-semibold text-slate-800 flex items-center gap-1.5">
+            <Smartphone class="w-4 h-4 text-emerald-600" /> Telefondan Hızlı Aç
+          </p>
+          <p>Telefon kamerasıyla QR kodu okutarak uygulamayı mobil cihazınızda hemen açabilirsiniz.</p>
+          <p class="font-mono text-[11px] text-slate-400 break-all">{{ appUrl }}</p>
+        </div>
+      </div>
     </div>
   </div>
 </template>
